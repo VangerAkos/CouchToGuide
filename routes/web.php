@@ -1,6 +1,7 @@
 <?php
- 
+
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
  
 Route::redirect('/', '/dashboard');
@@ -16,7 +17,6 @@ Route::middleware('guest')->group(function () {
     Route::post('forgot-password', [AuthController::class, 'forgotPassword'])
         ->middleware('throttle:5,1')
         ->name('password.email');
-
     Route::get('reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
     Route::post('reset-password', [AuthController::class, 'resetPassword'])
         ->middleware('throttle:5,1')
@@ -38,4 +38,5 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
 });
- 
+
+Route::get('/', HomeController::class)->name('home');
