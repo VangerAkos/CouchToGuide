@@ -2,8 +2,111 @@
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
+@source '../views';
+@source '../js';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'DM Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+    --color-cream-canvas: #ededce;
+    --color-cream-1: #ede5ce;
+    --color-cream-2: #ede2ce;
+    --color-cream-3: #ede9ce;
+    --color-cream-4: #edddce;
+
+    --color-ink: #2a2723;
+    --color-ink-border: rgb(42 39 35 / 0.12);
+    --color-ink-border-strong: rgb(42 39 35 / 0.24);
+}
+
+@layer base {
+    html {
+        background-color: var(--color-cream-canvas);
+        color: var(--color-ink);
+        font-family: var(--font-sans);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        scroll-behavior: smooth;
+        scroll-padding-top: 88px;
+    }
+
+    body {
+        min-height: 100vh;
+        overflow-x: hidden;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+    }
+
+    button:not(:disabled),
+    [role='button']:not(:disabled) {
+        cursor: pointer;
+    }
+
+    *:focus-visible {
+        outline: 2px solid var(--color-ink);
+        outline-offset: 2px;
+    }
+
+    [x-cloak],
+    [hidden] {
+        display: none !important;
+    }
+}
+
+@layer components {
+    .container-page {
+        margin-inline: auto;
+        width: 100%;
+        max-width: 1280px;
+        padding-inline: 1.25rem;
+
+        @variant sm {
+            padding-inline: 1.5rem;
+        }
+
+        @variant lg {
+            padding-inline: 2.5rem;
+        }
+    }
+
+    .eyebrow {
+        font-size: 11px;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: rgb(42 39 35 / 0.65);
+    }
+
+    .section-title {
+        margin-top: 0.5rem;
+        font-size: 1.875rem;
+        line-height: 1.15;
+        font-weight: 300;
+        letter-spacing: -0.025em;
+
+        @variant md {
+            font-size: 2.25rem;
+        }
+    }
+
+    .link-underline {
+        text-underline-offset: 4px;
+
+        &:hover {
+            text-decoration-line: underline;
+        }
+    }
+}
+
+@utility tabular-nums {
+    font-variant-numeric: tabular-nums;
 }
