@@ -1,13 +1,10 @@
 @php
-    $footerCities = \App\Data\DemoData::cities();
+    $footerCities = $footerCities ?? collect();
 
     $footerColumns = [
         'Platform' => [
             ['label' => 'Browse All Guides', 'url' => url('/search')],
             ['label' => 'Become a Guide', 'url' => url('/become-a-guide')],
-            ['label' => 'Traveler Account', 'url' => url('/account')],
-            ['label' => 'Guide Dashboard', 'url' => url('/guide-dashboard')],
-            ['label' => 'Admin Console', 'url' => url('/admin')],
         ],
         'Company' => [
             ['label' => 'About', 'url' => url('/about')],
@@ -30,16 +27,18 @@
             </div>
 
             <div class="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-8">
-                <div>
-                    <h3 class="eyebrow tracking-[0.08em] text-ink/60">Destinations</h3>
-                    <ul class="mt-4 space-y-2.5 text-sm">
-                        @foreach ($footerCities as $city)
-                            <li>
-                                <a href="{{ url('/city/'.$city['id']) }}" class="link-underline text-ink/80 transition-colors hover:text-ink">{{ $city['name'] }}</a>
-                            </li>
-                        @endforeach
-                    </ul>
-                </div>
+                @if ($footerCities->isNotEmpty())
+                    <div>
+                        <h3 class="eyebrow tracking-[0.08em] text-ink/60">Destinations</h3>
+                        <ul class="mt-4 space-y-2.5 text-sm">
+                            @foreach ($footerCities as $city)
+                                <li>
+                                    <a href="{{ url('/city/'.$city->slug) }}" class="link-underline text-ink/80 transition-colors hover:text-ink">{{ $city->name }}</a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
 
                 @foreach ($footerColumns as $heading => $links)
                     <div>

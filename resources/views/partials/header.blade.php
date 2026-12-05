@@ -7,9 +7,22 @@
     ];
 
     $user = auth()->user();
-    $isGuide = $user && ($user->role ?? null) === 'guide';
-    $dashboardUrl = url($isGuide ? '/guide-dashboard' : '/account');
-    $dashboardLabel = $isGuide ? 'Guide dashboard' : 'My account';
+    $roleLabels = [
+        \App\Models\User::ROLE_USER => 'Traveler',
+        \App\Models\User::ROLE_GUIDE => 'Guide',
+        \App\Models\User::ROLE_ADMIN => 'Admin',
+    ];
+    $role = (int) ($user?->role ?? \App\Models\User::ROLE_USER);
+    $dashboardUrl = match ($role) {
+        \App\Models\User::ROLE_GUIDE => url('/guide-dashboard'),
+        \App\Models\User::ROLE_ADMIN => url('/admin'),
+        default => url('/account'),
+    };
+    $dashboardLabel = match ($role) {
+        \App\Models\User::ROLE_GUIDE => 'Guide dashboard',
+        \App\Models\User::ROLE_ADMIN => 'Admin console',
+        default => 'My account',
+    };
 @endphp
 
 <header class="sticky top-0 z-40 border-b border-ink-border bg-cream-canvas/95 backdrop-blur-sm" data-site-header>
@@ -40,13 +53,13 @@
                     <div id="user-menu" data-dropdown-menu hidden class="absolute right-0 z-50 mt-2 w-56 border border-ink-border-strong bg-cream-canvas py-2">
                         <div class="border-b border-ink-border px-4 py-2.5">
                             <p class="truncate text-sm font-medium">{{ $user->name }}</p>
-                            <p class="text-xs uppercase tracking-[0.06em] text-ink/65">{{ $user->role ?? 'traveler' }}</p>
+                            <p class="text-xs uppercase tracking-[0.06em] text-ink/65">{{ $roleLabels[$role] ?? 'Traveler' }}</p>
                         </div>
                         <a href="{{ $dashboardUrl }}" class="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-cream-1">
                             <x-icon name="user" class="h-4 w-4" />
                             <span>{{ $dashboardLabel }}</span>
                         </a>
-                        <form method="POST" action="{{ url('/logout') }}">
+                        <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit" class="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm hover:bg-cream-1">
                                 <x-icon name="log-out" class="h-4 w-4" />
@@ -56,8 +69,8 @@
                     </div>
                 </div>
             @else
-                <a href="{{ url('/login') }}" class="link-underline shrink-0 whitespace-nowrap text-sm font-medium">Log in</a>
-                <x-ui.button :href="url('/signup')" size="sm">Sign up</x-ui.button>
+                <a href="{{ route('login') }}" class="link-underline shrink-0 whitespace-nowrap text-sm font-medium">Log in</a>
+                <x-ui.button :href="route('register')" size="sm">Sign up</x-ui.button>
             @endauth
         </div>
 
@@ -87,15 +100,15 @@
             @auth
                 <div class="mt-5 flex flex-col gap-3 border-t border-ink-border pt-5">
                     <x-ui.button :href="$dashboardUrl" variant="outline">{{ $dashboardLabel }}</x-ui.button>
-                    <form method="POST" action="{{ url('/logout') }}">
+                    <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <x-ui.button type="submit" class="w-full">Log out</x-ui.button>
                     </form>
                 </div>
             @else
                 <div class="mt-5 grid grid-cols-2 gap-3 border-t border-ink-border pt-5">
-                    <x-ui.button :href="url('/login')" variant="outline">Log in</x-ui.button>
-                    <x-ui.button :href="url('/signup')">Sign up</x-ui.button>
+                    <x-ui.button :href="route('login')" variant="outline">Log in</x-ui.button>
+                    <x-ui.button :href="route('register')">Sign up</x-ui.button>
                 </div>
             @endauth
         </div>

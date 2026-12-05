@@ -1,17 +1,21 @@
+@php
+    $hero = $contentBlocks['home_hero'] ?? null;
+@endphp
+
 <section class="bg-cream-canvas py-12 md:py-20">
     <div class="container-page">
         <div class="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-12">
-            <div class="flex flex-col justify-between lg:col-span-7">
+            <div @class(['flex flex-col justify-between', 'lg:col-span-7' => $hero?->image_url, 'lg:col-span-12' => ! $hero?->image_url])>
                 <div>
                     <p class="text-xs font-medium uppercase tracking-[0.1em] text-ink/65">
-                        In-person local guides · {{ count($cities) }} European cities
+                        In-person local guides · {{ $cityCount }} {{ \Illuminate\Support\Str::plural('city', $cityCount) }}
                     </p>
-                    <h1 class="mt-4 text-4xl font-light leading-[1.1] tracking-tight sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
-                        Skip the couch. Meet a local.
-                    </h1>
-                    <p class="mt-5 max-w-xl text-base leading-relaxed text-ink/80 md:text-lg">
-                        Book vetted local residents face to face for a city walk, an evening concert hall prelude, or a morning inside an iconic venue. Strictly in person—never virtual.
-                    </p>
+                    @if ($hero?->title)
+                        <h1 class="mt-4 text-4xl font-light leading-[1.1] tracking-tight sm:text-5xl lg:text-[56px] lg:leading-[1.06]">{{ $hero->title }}</h1>
+                    @endif
+                    @if ($hero?->text)
+                        <p class="mt-5 max-w-xl text-base leading-relaxed text-ink/80 md:text-lg">{{ $hero->text }}</p>
+                    @endif
                 </div>
 
                 <ul class="mt-8 flex flex-col gap-3 border-t border-ink-border pt-6 text-sm text-ink/75 sm:flex-row sm:flex-wrap sm:gap-x-6">
@@ -30,14 +34,16 @@
                 </ul>
             </div>
 
-            <div class="lg:col-span-5">
-                <x-ui.media-image
-                    src="https://picsum.photos/seed/ctg-hero-walk/960/760"
-                    alt="Travelers meeting a local guide on a sunny European square"
-                    aspect="aspect-[4/3] lg:aspect-auto lg:h-full lg:min-h-[360px]"
-                    eager
-                />
-            </div>
+            @if ($hero?->image_url)
+                <div class="lg:col-span-5">
+                    <x-ui.media-image
+                        :src="$hero->image_url"
+                        :alt="$hero->title ?? 'CouchToGuide'"
+                        aspect="aspect-[4/3] lg:aspect-auto lg:h-full lg:min-h-[360px]"
+                        eager
+                    />
+                </div>
+            @endif
         </div>
 
         <x-search-bar :cities="$cities" class="mt-10" />
