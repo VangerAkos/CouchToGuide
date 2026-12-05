@@ -19,6 +19,8 @@ return new class extends Migration
             $table->string('password');
             $table->rememberToken();
             $table->timestamps();
+            $table->string('ip_address')->nullable();
+            $table->smallInteger('role')->default(0); // 0 = user, 1 = guide, 2 = admin
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
