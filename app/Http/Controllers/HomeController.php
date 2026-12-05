@@ -2,23 +2,52 @@
 
 namespace App\Http\Controllers;
 
-use App\Data\DemoData;
+use App\Models\City;
+use App\Models\ContentBlock;
+use App\Models\GuideData;
+use App\Models\Review;
+use App\Models\VenueEvent;
 use Illuminate\View\View;
 
 class HomeController extends Controller
 {
     public function __invoke(): View
     {
-        $guides = collect(DemoData::guides());
-
         return view('pages.home', [
-            'cities' => DemoData::cities(),
-            'eventsVenues' => DemoData::eventsVenues(),
-            'featuredGuides' => $guides->where('verified', true)->take(6)->values()->all(),
-            'guideTotal' => $guides->count(),
-            'reviews' => collect(DemoData::reviews())
-                ->map(fn (array $review) => $review + ['guide' => $guides->firstWhere('id', $review['guide_id'])])
-                ->all(),
+            'cities' => City::where('is_featured', true)
+                ->withCount('guides')
+                ->withMin('guides', 'price_per_hour')
+                ->orderBy('name')
+                ->get(),
+
+            'cityCount' => City::count(),
+
+            'venuesEvents' => VenueEvent::where('is_featured', true)
+                ->with('city')
+                ->withCount('tours')
+                ->withMin('tours', 'price_per_hour')
+                ->orderByRaw('start_date IS NULL, start_date')
+                ->take(8)
+                ->get(),
+
+            'featuredGuides' => GuideData::where('verified', true)
+                ->where('is_active', true)
+                ->with(['user', 'city', 'languages'])
+                ->orderByDesc('rating_avg')
+                ->take(6)
+                ->get(),
+
+            'guideTotal' => GuideData::where('is_active', true)->count(),
+
+            'reviews' => Review::where('status', 'visible')
+                ->with(['traveler', 'guide.user'])
+                ->latest()
+                ->take(4)
+                ->get(),
+
+            'contentBlocks' => ContentBlock::where('is_active', true)
+                ->get()
+                ->keyBy('key'),
         ]);
     }
 }
