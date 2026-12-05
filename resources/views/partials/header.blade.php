@@ -7,22 +7,10 @@
     ];
 
     $user = auth()->user();
-    $roleLabels = [
-        \App\Models\User::ROLE_USER => 'Traveler',
-        \App\Models\User::ROLE_GUIDE => 'Guide',
-        \App\Models\User::ROLE_ADMIN => 'Admin',
-    ];
-    $role = (int) ($user?->role ?? \App\Models\User::ROLE_USER);
-    $dashboardUrl = match ($role) {
-        \App\Models\User::ROLE_GUIDE => url('/guide-dashboard'),
-        \App\Models\User::ROLE_ADMIN => url('/admin'),
-        default => url('/account'),
-    };
-    $dashboardLabel = match ($role) {
-        \App\Models\User::ROLE_GUIDE => 'Guide dashboard',
-        \App\Models\User::ROLE_ADMIN => 'Admin console',
-        default => 'My account',
-    };
+    $isGuide = $user && (int) $user->role === \App\Models\User::ROLE_GUIDE;
+    $dashboardUrl = route('dashboard');
+    $dashboardLabel = $isGuide ? 'Guide dashboard' : 'My account';
+    $roleLabel = [\App\Models\User::ROLE_GUIDE => 'guide', \App\Models\User::ROLE_ADMIN => 'admin'][(int) $user?->role] ?? 'traveler';
 @endphp
 
 <header class="sticky top-0 z-40 border-b border-ink-border bg-cream-canvas/95 backdrop-blur-sm" data-site-header>
@@ -53,7 +41,7 @@
                     <div id="user-menu" data-dropdown-menu hidden class="absolute right-0 z-50 mt-2 w-56 border border-ink-border-strong bg-cream-canvas py-2">
                         <div class="border-b border-ink-border px-4 py-2.5">
                             <p class="truncate text-sm font-medium">{{ $user->name }}</p>
-                            <p class="text-xs uppercase tracking-[0.06em] text-ink/65">{{ $roleLabels[$role] ?? 'Traveler' }}</p>
+                            <p class="text-xs uppercase tracking-[0.06em] text-ink/65">{{ $roleLabel }}</p>
                         </div>
                         <a href="{{ $dashboardUrl }}" class="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-cream-1">
                             <x-icon name="user" class="h-4 w-4" />

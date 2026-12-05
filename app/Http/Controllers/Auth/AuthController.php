@@ -28,7 +28,7 @@ class AuthController extends Controller
  
     public function showRegister(): View
     {
-        return view('auth.register');
+        return view('pages.auth.register');
     }
  
     public function register(RegisterRequest $request): RedirectResponse
@@ -95,6 +95,12 @@ class AuthController extends Controller
             ]);
         }
  
+        if ($user->status === 'suspended') {
+            throw ValidationException::withMessages([
+                'email' => 'This account has been suspended. Please contact support.',
+            ]);
+        }
+
         RateLimiter::clear($key);
  
         Auth::login($user, $request->boolean('remember'));
@@ -121,7 +127,7 @@ class AuthController extends Controller
     {
         return $request->user()->hasVerifiedEmail()
             ? redirect()->route('dashboard')
-            : view('auth.verify-email');
+            : view('pages.auth.verify-email');
     }
  
     /**
@@ -150,7 +156,7 @@ class AuthController extends Controller
  
     public function showForgotPassword(): View
     {
-        return view('auth.forgot-password');
+        return view('pages.auth.forgot-password');
     }
  
     public function forgotPassword(ForgotPasswordRequest $request): RedirectResponse
@@ -163,7 +169,7 @@ class AuthController extends Controller
  
     public function showResetPassword(Request $request, string $token): View
     {
-        return view('auth.reset-password', [
+        return view('pages.auth.reset-password', [
             'token' => $token,
             'email' => $request->query('email'),
         ]);
