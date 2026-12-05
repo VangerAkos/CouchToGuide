@@ -15,8 +15,17 @@ return Application::configure(basePath: dirname(__DIR__))
         // PayPal calls this server-to-server; it is protected by signature verification instead.
         $middleware->validateCsrfTokens(except: ['paypal/webhook']);
 
-        // Logged-in users must confirm their email before they can use any page.
-        $middleware->web(append: [\App\Http\Middleware\RedirectUnverified::class]);
+        $middleware->web(append: [
+            // A password change (reset, or a Google takeover being undone) logs out every other session.
+            \Illuminate\Session\Middleware\AuthenticateSession::class,
+            // Suspended or restricted accounts are logged out on their next request.
+            \App\Http\Middleware\EnsureAccountIsActive::class,
+            // Logged-in users must confirm their email before they can use any page.
+            \App\Http\Middleware\RedirectUnverified::class,
+        ]);
+
+        // Clickjacking, MIME sniffing, CSP and HSTS headers on every response.
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -24,21 +25,36 @@ use Illuminate\Validation\Rule;
  */
 class GuideDashboardController extends Controller
 {
+    /** Hours after a payout bank account change during which withdrawals are blocked. */
+    public const IBAN_CHANGE_HOLD_HOURS = 48;
+
+    /** Most tours one guide can have (keeps uploads and listings from being flooded). */
+    public const MAX_TOURS = 50;
+
     /* ---------- Bookings ---------- */
 
     public function acceptBooking(Request $request, int $booking): RedirectResponse
     {
         $guide = $this->guide($request);
-        $row = $this->ownedBooking($guide, $booking);
 
-        if ($row->status !== 'pending') {
-            return $this->fail('bookings', 'Only pending bookings can be accepted.');
-        }
+        // The row is locked until the update is written, so a traveler cancelling at the same
+        // moment cannot slip in between the status check and the update.
+        [$error, $row] = DB::transaction(function () use ($guide, $booking) {
+            $row = $this->ownedBooking($guide, $booking, lock: true);
 
-        DB::transaction(function () use ($row, $guide) {
+            if ($row->status !== 'pending') {
+                return ['Only pending bookings can be accepted.', $row];
+            }
+
             DB::table('bookings')->where('id', $row->id)->update(['status' => 'confirmed', 'updated_at' => now()]);
             $this->markSlot($guide->id, $row, true);
+
+            return [null, $row];
         });
+
+        if ($error !== null) {
+            return $this->fail('bookings', $error);
+        }
 
         Notifier::send((int) $row->traveler_id, 'booking_confirmed', 'Your booking was confirmed', 'The guide accepted your request for '.substr((string) $row->booking_date, 0, 10).'.', '/dashboard');
 
@@ -48,26 +64,27 @@ class GuideDashboardController extends Controller
     public function declineBooking(Request $request, PayPal $paypal, int $booking): RedirectResponse
     {
         $guide = $this->guide($request);
-        $row = $this->ownedBooking($guide, $booking);
 
-        if ($row->status !== 'pending') {
-            return $this->fail('bookings', 'Only pending bookings can be declined.');
-        }
+        [$error, $refunded] = DB::transaction(function () use ($guide, $booking, $request, $paypal) {
+            $row = $this->ownedBooking($guide, $booking, lock: true);
 
-        // The traveler already paid: give the money back before cancelling.
-        $payment = DB::table('payments')->where('booking_id', $row->id)->where('status', 'paid')->first();
-
-        if ($payment && $payment->provider === 'paypal' && $payment->provider_ref) {
-            try {
-                $paypal->refundCapture($payment->provider_ref);
-            } catch (\Throwable $e) {
-                Log::error('PayPal refund on decline failed', ['booking' => $row->id, 'error' => $e->getMessage()]);
-
-                return $this->fail('bookings', 'The refund to the traveler failed, so the booking was not declined. Please try again or contact support.');
+            if ($row->status !== 'pending') {
+                return ['Only pending bookings can be declined.', false];
             }
-        }
 
-        DB::transaction(function () use ($row, $guide, $request, $payment) {
+            // The traveler already paid: give the money back before cancelling.
+            $payment = DB::table('payments')->where('booking_id', $row->id)->where('status', 'paid')->first();
+
+            if ($payment && $payment->provider === 'paypal' && $payment->provider_ref) {
+                try {
+                    $paypal->refundCapture($payment->provider_ref);
+                } catch (\Throwable $e) {
+                    Log::error('PayPal refund on decline failed', ['booking' => $row->id, 'error' => $e->getMessage()]);
+
+                    return ['The refund to the traveler failed, so the booking was not declined. Please try again or contact support.', false];
+                }
+            }
+
             DB::table('bookings')->where('id', $row->id)->update([
                 'status'        => 'cancelled',
                 'cancelled_by'  => $request->user()->id,
@@ -83,9 +100,15 @@ class GuideDashboardController extends Controller
 
             Notifier::send((int) $row->traveler_id, 'booking_cancelled', 'Your booking request was declined',
                 $payment ? 'Your payment was refunded in full.' : null, '/dashboard');
+
+            return [null, (bool) $payment];
         });
 
-        return $this->done('bookings', $payment ? 'Booking declined and the traveler was refunded.' : 'Booking declined.');
+        if ($error !== null) {
+            return $this->fail('bookings', $error);
+        }
+
+        return $this->done('bookings', $refunded ? 'Booking declined and the traveler was refunded.' : 'Booking declined.');
     }
 
     /* ---------- Availability ---------- */
@@ -141,6 +164,11 @@ class GuideDashboardController extends Controller
     public function storeTour(Request $request): RedirectResponse
     {
         $guide = $this->guide($request);
+
+        if (DB::table('tours')->where('guide_id', $guide->id)->count() >= self::MAX_TOURS) {
+            return $this->fail('tours', 'You can have at most '.self::MAX_TOURS.' tours. Remove or reuse an old one first.');
+        }
+
         $data = $this->validateTour($request, $guide);
 
         DB::transaction(function () use ($guide, $data) {
@@ -201,6 +229,16 @@ class GuideDashboardController extends Controller
 
         if (empty($guide->payout_iban)) {
             return $this->fail('earnings', 'Add a payout bank account in Settings before withdrawing.');
+        }
+
+        // A freshly changed bank account cannot receive money straight away: if someone else got
+        // into the account and swapped the IBAN, the real guide has time to notice the email.
+        if ($guide->payout_iban_changed_at !== null) {
+            $allowedFrom = Carbon::parse($guide->payout_iban_changed_at)->addHours(self::IBAN_CHANGE_HOLD_HOURS);
+
+            if ($allowedFrom->isFuture()) {
+                return $this->fail('earnings', 'Your payout bank account was changed recently. For your security, withdrawals are possible again from '.$allowedFrom->format('Y-m-d H:i').'.');
+            }
         }
 
         $error = DB::transaction(function () use ($guide, $data, $ledger) {
@@ -334,6 +372,7 @@ class GuideDashboardController extends Controller
     public function saveSettings(Request $request): RedirectResponse
     {
         $guide = $this->guide($request);
+        $user = $request->user();
 
         // "hu42 1177 …" → "HU421177…" before validating.
         $request->merge(['iban' => strtoupper(preg_replace('/\s+/', '', (string) $request->input('iban'))) ?: null]);
@@ -347,8 +386,19 @@ class GuideDashboardController extends Controller
             'phone.regex' => 'Use digits, spaces and + ( ) - only.',
         ]);
 
-        DB::transaction(function () use ($request, $guide, $data) {
-            DB::table('users')->where('id', $request->user()->id)->update([
+        $newIban = $data['iban'] ?? null;
+        $ibanChanges = $newIban !== null && $newIban !== $this->savedIban($guide);
+
+        // Changing where the money goes needs the account password, not just a logged-in browser.
+        if ($ibanChanges) {
+            $request->validate(['current_password' => ['required', 'string', 'current_password:web']], [
+                'current_password.required'         => 'Enter your password to change the payout bank account.',
+                'current_password.current_password' => 'That password is not correct. (Signed up with Google? Log out and use "Forgot password" to set one first.)',
+            ]);
+        }
+
+        DB::transaction(function () use ($user, $guide, $data, $request, $ibanChanges, $newIban) {
+            DB::table('users')->where('id', $user->id)->update([
                 'phone'              => $data['phone'] ?? null,
                 'preferred_language' => $data['preferred_language'] ?? null,
                 'updated_at'         => now(),
@@ -361,14 +411,37 @@ class GuideDashboardController extends Controller
             ];
 
             // An empty IBAN field means "keep the saved one".
-            if (! empty($data['iban'])) {
-                $update['payout_iban'] = Crypt::encryptString($data['iban']);
+            if ($ibanChanges) {
+                $update['payout_iban'] = Crypt::encryptString($newIban);
+                $update['payout_iban_changed_at'] = now();
             }
 
             DB::table('guide_data')->where('id', $guide->id)->update($update);
         });
 
-        return $this->done('settings', 'Settings saved.');
+        if ($ibanChanges) {
+            Notifier::send((int) $user->id, 'payout_account_changed', 'Your payout bank account was changed',
+                'Payouts now go to the account ending in '.substr($newIban, -4).'. Withdrawals are paused for '.self::IBAN_CHANGE_HOLD_HOURS.' hours. '
+                .'If you did not make this change, reset your password and contact support right away.',
+                '/dashboard?tab=settings');
+        }
+
+        return $this->done('settings', $ibanChanges
+            ? 'Settings saved. Withdrawals are paused for '.self::IBAN_CHANGE_HOLD_HOURS.' hours because the bank account changed.'
+            : 'Settings saved.');
+    }
+
+    private function savedIban(object $guide): ?string
+    {
+        if (empty($guide->payout_iban)) {
+            return null;
+        }
+
+        try {
+            return Crypt::decryptString($guide->payout_iban);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /* ---------- Helpers ---------- */
@@ -384,9 +457,11 @@ class GuideDashboardController extends Controller
         return $guide;
     }
 
-    private function ownedBooking(object $guide, int $id): object
+    private function ownedBooking(object $guide, int $id, bool $lock = false): object
     {
-        $row = DB::table('bookings')->where('id', $id)->where('guide_id', $guide->id)->first();
+        $row = DB::table('bookings')->where('id', $id)->where('guide_id', $guide->id)
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->first();
         abort_if($row === null, 404);
 
         return $row;
@@ -442,15 +517,15 @@ class GuideDashboardController extends Controller
             'meeting_point_name' => ['required', 'string', 'max:255'],
             'venue_event_id'     => ['nullable', 'integer', Rule::exists('venues_events', 'id')->where('city_id', $guide->city_id)],
             'status'             => ['required', Rule::in(['active', 'paused', 'draft'])],
-            'cover_image_url'    => ['nullable', 'url:http,https', 'max:255'],
+            // Only uploaded photos: an image URL on someone else's server would let that server
+            // see every visitor's IP address and swap the picture after review.
             'cover_image'        => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'], // KB
         ]);
 
-        // An uploaded photo wins over a pasted URL. Stored on the public disk
-        // (needs `php artisan storage:link` once so /storage/... is reachable).
-        if ($request->hasFile('cover_image')) {
-            $data['cover_image_url'] = '/storage/'.$request->file('cover_image')->store('tours', 'public');
-        }
+        // Stored on the public disk (needs `php artisan storage:link` once so /storage/... is reachable).
+        $data['cover_image_url'] = $request->hasFile('cover_image')
+            ? '/storage/'.$request->file('cover_image')->store('tours', 'public')
+            : null;
         unset($data['cover_image']);
 
         // Guides that are not approved yet can prepare tours but not publish them.
@@ -486,6 +561,11 @@ class GuideDashboardController extends Controller
 
         if ($cover) {
             DB::table('tour_images')->where('id', $cover->id)->update(['url' => $url, 'updated_at' => now()]);
+
+            // Delete the photo this one replaces, so re-uploading cannot fill the disk.
+            if (str_starts_with((string) $cover->url, '/storage/tours/') && $cover->url !== $url) {
+                Storage::disk('public')->delete(Str::after($cover->url, '/storage/'));
+            }
 
             return;
         }

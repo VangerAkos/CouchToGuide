@@ -88,18 +88,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // Guide workspace actions (each one checks the row belongs to the logged-in guide).
-    Route::prefix('guide')->name('guide.')->controller(GuideDashboardController::class)->group(function () {
+    Route::prefix('guide')->name('guide.')->controller(GuideDashboardController::class)->middleware('throttle:60,1,guide-workspace')->group(function () {
         Route::post('bookings/{booking}/accept', 'acceptBooking')->whereNumber('booking')->name('bookings.accept');
         Route::post('bookings/{booking}/decline', 'declineBooking')->whereNumber('booking')->name('bookings.decline');
         Route::post('availability', 'saveAvailability')->name('availability.save');
-        Route::post('tours', 'storeTour')->name('tours.store');
-        Route::put('tours/{tour}', 'updateTour')->whereNumber('tour')->name('tours.update');
+        Route::post('tours', 'storeTour')->middleware('throttle:20,1,guide-tours')->name('tours.store');
+        Route::put('tours/{tour}', 'updateTour')->whereNumber('tour')->middleware('throttle:20,1,guide-tours')->name('tours.update');
         Route::post('tours/{tour}/status', 'setTourStatus')->whereNumber('tour')->name('tours.status');
         Route::post('verify-location', 'verifyLocation')->middleware('throttle:6,1')->name('verify-location');
         Route::post('withdraw', 'withdraw')->middleware('throttle:10,1')->name('withdraw');
         Route::post('reviews/{review}/reply', 'replyToReview')->whereNumber('review')->name('reviews.reply');
         Route::post('profile', 'saveProfile')->name('profile.save');
-        Route::post('settings', 'saveSettings')->name('settings.save');
+        Route::post('settings', 'saveSettings')->middleware('throttle:10,1,guide-settings')->name('settings.save'); // password check inside
     });
 
     // Admin workspace actions (the controller checks the admin role on every call).

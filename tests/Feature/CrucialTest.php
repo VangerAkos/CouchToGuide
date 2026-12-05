@@ -94,7 +94,9 @@ class CrucialTest extends TestCase
             'password_confirmation' => 'Xq7!vLp2#zRt9',
         ]);
 
-        $response->assertRedirect('/email/verify');
+        // Not logged in yet: new and already-registered addresses get the same answer.
+        $response->assertRedirect('/login');
+        $this->assertGuest();
         $this->assertDatabaseHas('users', ['email' => 'test.traveler@gmail.com', 'role' => User::ROLE_USER]);
     }
 
@@ -111,7 +113,7 @@ class CrucialTest extends TestCase
             'sample_tour_description' => 'We meet at the main square and walk through the old streets for two hours.',
         ]);
 
-        $response->assertRedirect('/email/verify');
+        $response->assertRedirect('/login');
 
         $user = User::where('email', 'test.guide@gmail.com')->firstOrFail();
         $this->assertSame(User::ROLE_USER, (int) $user->role); // still a traveler until an admin approves

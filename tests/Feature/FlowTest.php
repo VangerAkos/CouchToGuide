@@ -64,7 +64,7 @@ class FlowTest extends TestCase
     public function test_register_creates_traveler(): void
     {
         $this->post('/register', ['name' => 'New Person', 'email' => 'new.person@gmail.com', 'password' => 'Xq7!vLp2#zRt9', 'password_confirmation' => 'Xq7!vLp2#zRt9'])
-            ->assertSessionHasNoErrors()->assertRedirect('/email/verify');
+            ->assertSessionHasNoErrors()->assertRedirect('/login');
         $this->assertSame(0, (int) User::where('email', 'new.person@gmail.com')->value('role'));
     }
 
@@ -123,7 +123,8 @@ class FlowTest extends TestCase
     public function test_tours_crud(): void
     {
         $u = $this->guideUser(); $g = $this->guideRow($u);
-        $payload = ['title' => 'Test walk', 'description' => 'A nice walk.', 'duration_minutes' => 90, 'price_per_hour' => '22.50', 'max_group_size' => 5, 'meeting_point_name' => 'Main square', 'status' => 'active', 'cover_image_url' => 'https://picsum.photos/seed/x/1200/800'];
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $payload = ['title' => 'Test walk', 'description' => 'A nice walk.', 'duration_minutes' => 90, 'price_per_hour' => '22.50', 'max_group_size' => 5, 'meeting_point_name' => 'Main square', 'status' => 'active', 'cover_image' => \Illuminate\Http\UploadedFile::fake()->image('cover.jpg', 800, 600)];
         $this->actingAs($u)->post('/guide/tours', $payload)->assertSessionHasNoErrors()->assertRedirect('/dashboard?tab=tours');
         $tour = DB::table('tours')->where('guide_id', $g->id)->where('title', 'Test walk')->first();
         $this->assertNotNull($tour);
@@ -173,7 +174,9 @@ class FlowTest extends TestCase
         $this->actingAs($u)->post('/guide/profile', ['languages' => [999999]])->assertSessionHasErrors('languages.0');
         $this->get('/dashboard?tab=profile')->assertOk()->assertSee('Clock tower')->assertSee('Hello there');
 
-        $this->actingAs($u)->post('/guide/settings', ['phone' => '+36 30 123 4567', 'preferred_language' => 'hu', 'booking_alerts' => '1', 'iban' => 'hu42 1177 3016 1111 1018 0000 0000'])->assertSessionHasNoErrors()->assertSessionHas('status');
+        $settings = ['phone' => '+36 30 123 4567', 'preferred_language' => 'hu', 'booking_alerts' => '1', 'iban' => 'hu42 1177 3016 1111 1018 0000 0000'];
+        $this->actingAs($u)->post('/guide/settings', $settings)->assertSessionHasErrors('current_password');   // changing the IBAN needs the password
+        $this->actingAs($u)->post('/guide/settings', $settings + ['current_password' => 'password'])->assertSessionHasNoErrors()->assertSessionHas('status');
         $row = $this->guideRow($u);
         $this->assertTrue((bool) $row->notify_booking_requests);
         $this->assertFalse((bool) $row->notify_meetup_reminders);

@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AuditLog;
 use App\Services\Notifier;
 use App\Services\PayoutReleaser;
 use App\Services\PayPal;
+use App\Services\Sessions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -92,6 +94,8 @@ class AdminDashboardController extends Controller
             ][$status], $data['admin_note'] ?? null);
         });
 
+        AuditLog::record($admin, 'application.'.$data['decision'], 'guide_application', (int) $row->id, ['user_id' => (int) $row->user_id]);
+
         return $this->done('applications', 'Application '.str_replace('_', ' ', $status).'.');
     }
 
@@ -99,13 +103,21 @@ class AdminDashboardController extends Controller
 
     public function setTravelerStatus(Request $request, int $traveler): RedirectResponse
     {
-        $this->admin($request, self::MOD, self::SUPPORT);
+        $admin = $this->admin($request, self::MOD, self::SUPPORT);
 
         $data = $request->validate(['status' => ['required', Rule::in(['active', 'suspended'])]]);
 
-        $updated = DB::table('users')->where('id', $traveler)->where('role', User::ROLE_USER)
-            ->update(['status' => $data['status'], 'updated_at' => now()]);
-        abort_if($updated === 0, 404);
+        // Travelers and guides can be suspended; admins cannot be changed here.
+        $member = User::where('id', $traveler)->whereIn('role', [User::ROLE_USER, User::ROLE_GUIDE])->first();
+        abort_if($member === null, 404);
+
+        $member->forceFill(['status' => $data['status']])->save();
+
+        if ($data['status'] === 'suspended') {
+            Sessions::endAllFor($member); // out on every device right away, "remember me" included
+        }
+
+        AuditLog::record($admin, 'user.'.$data['status'], 'user', (int) $member->id);
 
         return $this->done('travelers', $data['status'] === 'suspended' ? 'Account flagged and suspended.' : 'Account restored.');
     }
@@ -114,29 +126,31 @@ class AdminDashboardController extends Controller
 
     public function refundBooking(Request $request, PayPal $paypal, int $booking): RedirectResponse
     {
-        $this->admin($request, self::SUPPORT);
+        $admin = $this->admin($request, self::SUPPORT);
 
-        $row = DB::table('bookings')->where('id', $booking)->first();
-        abort_if($row === null, 404);
+        // The booking row stays locked until it is marked refunded, so a guide or traveler action
+        // running at the same moment cannot change it in between.
+        [$error, $row] = DB::transaction(function () use ($booking, $paypal) {
+            $row = DB::table('bookings')->where('id', $booking)->lockForUpdate()->first();
+            abort_if($row === null, 404);
 
-        if (! in_array($row->status, ['pending', 'confirmed', 'completed', 'disputed'], true)) {
-            return $this->fail('bookings', 'Only pending, confirmed, completed or disputed bookings can be refunded.');
-        }
-
-        // Payments taken through PayPal are really sent back; older/manual ones are only marked.
-        $payment = DB::table('payments')->where('booking_id', $row->id)->where('status', 'paid')->first();
-
-        if ($payment && $payment->provider === 'paypal' && $payment->provider_ref) {
-            try {
-                $paypal->refundCapture($payment->provider_ref);
-            } catch (\Throwable $e) {
-                Log::error('PayPal refund failed', ['booking' => $row->id, 'error' => $e->getMessage()]);
-
-                return $this->fail('bookings', 'PayPal could not refund this payment, so nothing was changed. '.$e->getMessage());
+            if (! in_array($row->status, ['pending', 'confirmed', 'completed', 'disputed'], true)) {
+                return ['Only pending, confirmed, completed or disputed bookings can be refunded.', $row];
             }
-        }
 
-        DB::transaction(function () use ($row) {
+            // Payments taken through PayPal are really sent back; older/manual ones are only marked.
+            $payment = DB::table('payments')->where('booking_id', $row->id)->where('status', 'paid')->first();
+
+            if ($payment && $payment->provider === 'paypal' && $payment->provider_ref) {
+                try {
+                    $paypal->refundCapture($payment->provider_ref);
+                } catch (\Throwable $e) {
+                    Log::error('PayPal refund failed', ['booking' => $row->id, 'error' => $e->getMessage()]);
+
+                    return ['PayPal could not refund this payment, so nothing was changed. '.$e->getMessage(), $row];
+                }
+            }
+
             DB::table('bookings')->where('id', $row->id)->update(['status' => 'refunded', 'updated_at' => now()]);
             DB::table('payments')->where('booking_id', $row->id)->where('status', 'paid')
                 ->update(['status' => 'refunded', 'updated_at' => now()]);
@@ -149,18 +163,34 @@ class AdminDashboardController extends Controller
                 ->where('date', '>=', now()->toDateString())
                 ->update(['is_booked' => false, 'updated_at' => now()]);
 
-            $this->notify($row->traveler_id, 'booking_refunded', 'Your booking was refunded', null, '/bookings/'.$row->id);
+            $this->notify($row->traveler_id, 'booking_refunded', 'Your booking was refunded', null, '/dashboard');
+
+            return [null, $row];
         });
+
+        if ($error !== null) {
+            return $this->fail('bookings', $error);
+        }
+
+        AuditLog::record($admin, 'booking.refund', 'booking', (int) $row->id, [
+            'previous_status' => $row->status,
+            'amount'          => (float) $row->price_total,
+            'currency'        => $row->currency,
+        ]);
 
         return $this->done('bookings', 'Booking marked as refunded.');
     }
 
     public function resolveDispute(Request $request, int $booking): RedirectResponse
     {
-        $this->admin($request, self::SUPPORT);
+        $admin = $this->admin($request, self::SUPPORT);
 
         $updated = DB::table('bookings')->where('id', $booking)->where('status', 'disputed')
             ->update(['status' => 'completed', 'updated_at' => now()]);
+
+        if ($updated) {
+            AuditLog::record($admin, 'booking.resolve_dispute', 'booking', $booking);
+        }
 
         return $updated
             ? $this->done('bookings', 'Dispute resolved. The booking counts as completed.')
@@ -171,7 +201,7 @@ class AdminDashboardController extends Controller
 
     public function storeCity(Request $request): RedirectResponse
     {
-        $this->admin($request, self::MOD);
+        $admin = $this->admin($request, self::MOD);
 
         $data = $request->validate([
             'name'           => ['required', 'string', 'max:255'],
@@ -185,30 +215,34 @@ class AdminDashboardController extends Controller
             return back()->withInput()->withErrors(['name' => 'A city with this name already exists.']);
         }
 
-        DB::table('cities')->insert($data + [
+        $cityId = DB::table('cities')->insertGetId($data + [
             'slug'        => $slug,
             'is_featured' => $request->boolean('is_featured'),
             'created_at'  => now(),
             'updated_at'  => now(),
         ]);
 
+        AuditLog::record($admin, 'city.create', 'city', (int) $cityId, ['name' => $data['name']]);
+
         return $this->done('cities', 'City added.');
     }
 
     public function setCityFeatured(Request $request, int $city): RedirectResponse
     {
-        $this->admin($request, self::MOD);
+        $admin = $this->admin($request, self::MOD);
 
         $updated = DB::table('cities')->where('id', $city)
             ->update(['is_featured' => $request->boolean('is_featured'), 'updated_at' => now()]);
         abort_if($updated === 0, 404);
+
+        AuditLog::record($admin, 'city.featured', 'city', $city, ['is_featured' => $request->boolean('is_featured')]);
 
         return $this->done('cities', 'City updated.');
     }
 
     public function storeVenue(Request $request): RedirectResponse
     {
-        $this->admin($request, self::MOD);
+        $admin = $this->admin($request, self::MOD);
 
         $data = $request->validate([
             'city_id'     => ['required', 'integer', 'exists:cities,id'],
@@ -227,22 +261,26 @@ class AdminDashboardController extends Controller
             $data['start_date'] = $data['end_date'] = null;
         }
 
-        DB::table('venues_events')->insert($data + [
+        $venueId = DB::table('venues_events')->insertGetId($data + [
             'is_featured' => $request->boolean('is_featured'),
             'created_at'  => now(),
             'updated_at'  => now(),
         ]);
+
+        AuditLog::record($admin, 'venue.create', 'venue_event', (int) $venueId, ['name' => $data['name']]);
 
         return $this->done('venues', ucfirst($data['type']).' added.');
     }
 
     public function setVenueFeatured(Request $request, int $venue): RedirectResponse
     {
-        $this->admin($request, self::MOD);
+        $admin = $this->admin($request, self::MOD);
 
         $updated = DB::table('venues_events')->where('id', $venue)
             ->update(['is_featured' => $request->boolean('is_featured'), 'updated_at' => now()]);
         abort_if($updated === 0, 404);
+
+        AuditLog::record($admin, 'venue.featured', 'venue_event', $venue, ['is_featured' => $request->boolean('is_featured')]);
 
         return $this->done('venues', 'Listing updated.');
     }
@@ -251,9 +289,14 @@ class AdminDashboardController extends Controller
 
     public function updateCommission(Request $request): RedirectResponse
     {
-        $this->admin($request, self::SUPER);
+        $admin = $this->admin($request, self::SUPER);
 
         $data = $request->validate(['rate' => ['required', 'numeric', 'min:0', 'max:50']]);
+
+        AuditLog::record($admin, 'settings.commission', 'setting', null, [
+            'from' => DB::table('settings')->where('key', 'commission_rate')->value('value'),
+            'to'   => (string) round($data['rate'] / 100, 4),
+        ]);
 
         // Stored as a fraction (12% → 0.12). Applies to new bookings only.
         DB::table('settings')->updateOrInsert(
@@ -267,9 +310,11 @@ class AdminDashboardController extends Controller
     /** Same job the scheduler runs hourly; lets an admin trigger it by hand. */
     public function releasePayouts(Request $request, PayoutReleaser $releaser): RedirectResponse
     {
-        $this->admin($request, self::SUPPORT);
+        $admin = $this->admin($request, self::SUPPORT);
 
         $result = $releaser->release();
+
+        AuditLog::record($admin, 'payouts.release', null, null, $result);
 
         return $this->done('payments', $result['bookings'] > 0
             ? sprintf('%d finished tour(s) cleared. The earnings are now in the guides\' balances.', $result['bookings'])
@@ -304,6 +349,11 @@ class AdminDashboardController extends Controller
                 $this->notify($guideUserId, 'payout_'.$data['status'], 'Your payout was '.$data['status'], null, '/dashboard?tab=earnings');
             }
         });
+
+        AuditLog::record($admin, 'payout.'.$data['status'], 'payout', (int) $row->id, [
+            'from'   => $row->status,
+            'amount' => (float) $row->amount,
+        ]);
 
         return $this->done('payments', 'Payout '.$data['status'].'.');
     }
@@ -343,6 +393,8 @@ class AdminDashboardController extends Controller
             ]);
         });
 
+        AuditLog::record($admin, 'review.'.$data['action'], 'review', (int) $row->id);
+
         return $this->done('reviews', $data['action'] === 'remove' ? 'Review removed.' : 'Review kept and unflagged.');
     }
 
@@ -354,6 +406,10 @@ class AdminDashboardController extends Controller
 
         $updated = DB::table('reports')->where('id', $report)->where('status', 'open')
             ->update(['status' => $data['status'], 'handled_by' => $admin->id, 'updated_at' => now()]);
+
+        if ($updated) {
+            AuditLog::record($admin, 'report.'.$data['status'], 'report', $report);
+        }
 
         return $updated
             ? $this->done('reviews', 'Report '.$data['status'].'.')
@@ -390,6 +446,8 @@ class AdminDashboardController extends Controller
             $this->notify($row->user_id, 'ticket_reply', 'Support replied to your ticket', $row->subject);
         });
 
+        AuditLog::record($admin, 'ticket.reply', 'support_ticket', (int) $row->id);
+
         return $this->done('tickets', 'Reply sent.', ['ticket' => $row->id]);
     }
 
@@ -408,6 +466,8 @@ class AdminDashboardController extends Controller
             'updated_at'  => now(),
         ]);
 
+        AuditLog::record($admin, 'ticket.'.$data['status'], 'support_ticket', (int) $row->id);
+
         return $this->done('tickets', $data['status'] === 'closed' ? 'Ticket resolved.' : 'Ticket reopened.', ['ticket' => $row->id]);
     }
 
@@ -415,14 +475,15 @@ class AdminDashboardController extends Controller
 
     public function saveContent(Request $request): RedirectResponse
     {
-        $this->admin($request, self::MOD);
+        $admin = $this->admin($request, self::MOD);
 
         $data = $request->validate([
             'blocks'             => ['nullable', 'array'],
             'blocks.*.title'     => ['nullable', 'string', 'max:255'],
             'blocks.*.text'      => ['nullable', 'string', 'max:5000'],
             'blocks.*.image_url' => ['nullable', 'url:http,https', 'max:255'],
-            'blocks.*.link'      => ['nullable', 'string', 'max:255', 'regex:/^(\/|https?:\/\/)\S*$/'],
+            // "/page" or "https://…", but not "//evil.com" or "/\evil.com" (browsers treat both as another site).
+            'blocks.*.link'      => ['nullable', 'string', 'max:255', 'regex:/^(\/(?![\/\\\\])|https?:\/\/)[^\s\\\\]*$/'],
             'featured_cities'    => ['nullable', 'array'],
             'featured_cities.*'  => ['integer', 'exists:cities,id'],
         ], ['blocks.*.link.regex' => 'Links must start with / or http(s)://.']);
@@ -444,6 +505,11 @@ class AdminDashboardController extends Controller
             DB::table('cities')->whereNotIn('id', $featured)->update(['is_featured' => false, 'updated_at' => now()]);
         });
 
+        AuditLog::record($admin, 'content.save', null, null, [
+            'blocks'          => array_map('intval', array_keys($data['blocks'] ?? [])),
+            'featured_cities' => array_map('intval', $data['featured_cities'] ?? []),
+        ]);
+
         return $this->done('content', 'Content saved.');
     }
 
@@ -459,16 +525,20 @@ class AdminDashboardController extends Controller
             return $this->fail('settings', 'You cannot change your own role.');
         }
 
+        $before = DB::table('users')->where('id', $member)->where('role', User::ROLE_ADMIN)->value('admin_role');
+
         $updated = DB::table('users')->where('id', $member)->where('role', User::ROLE_ADMIN)
             ->update(['admin_role' => $data['admin_role'], 'updated_at' => now()]);
         abort_if($updated === 0, 404);
+
+        AuditLog::record($admin, 'admin.role', 'user', $member, ['from' => $before, 'to' => $data['admin_role']]);
 
         return $this->done('settings', 'Role updated.');
     }
 
     public function saveSettings(Request $request): RedirectResponse
     {
-        $this->admin($request, self::SUPER);
+        $admin = $this->admin($request, self::SUPER);
 
         $data = $request->validate([
             'default_currency'       => ['required', 'string', 'size:3', 'alpha'],
@@ -483,6 +553,8 @@ class AdminDashboardController extends Controller
         foreach ($data as $key => $value) {
             DB::table('settings')->updateOrInsert(['key' => $key], ['value' => (string) $value, 'updated_at' => now()]);
         }
+
+        AuditLog::record($admin, 'settings.platform', 'setting', null, $data);
 
         return $this->done('settings', 'Platform settings saved.');
     }

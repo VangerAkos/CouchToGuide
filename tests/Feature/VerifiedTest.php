@@ -67,7 +67,8 @@ class VerifiedTest extends TestCase
 
     public function test_new_signups_start_locked(): void
     {
-        $this->post('/register', ['name' => 'Fresh Face', 'email' => 'fresh.face@gmail.com', 'password' => 'Xq7!vLp2#zRt9', 'password_confirmation' => 'Xq7!vLp2#zRt9'])->assertRedirect('/email/verify');
+        $this->post('/register', ['name' => 'Fresh Face', 'email' => 'fresh.face@gmail.com', 'password' => 'Xq7!vLp2#zRt9', 'password_confirmation' => 'Xq7!vLp2#zRt9'])->assertRedirect('/login');
+        $this->post('/login', ['email' => 'fresh.face@gmail.com', 'password' => 'Xq7!vLp2#zRt9'])->assertSessionHasNoErrors();
         $this->get('/')->assertRedirect('/email/verify');
         $this->get('/dashboard')->assertRedirect('/email/verify');
     }

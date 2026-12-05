@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Sessions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -103,6 +104,12 @@ class GoogleController extends Controller
 
         // Google has already verified this address.
         if (! $user->hasVerifiedEmail()) {
+            // The account was never confirmed, so its password may have been chosen by someone else
+            // who signed up with this address first. Throw that password and its sessions away:
+            // from now on only the real owner (via Google, or a password reset email) gets in.
+            $user->forceFill(['password' => Hash::make(Str::random(40))])->save();
+            Sessions::endAllFor($user);
+
             $user->markEmailAsVerified();
         }
 

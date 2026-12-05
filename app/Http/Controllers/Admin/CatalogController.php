@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ class CatalogController extends Controller
 
     public function updateCity(Request $request, int $city): RedirectResponse
     {
-        $this->admin($request);
+        $admin = $this->admin($request);
 
         abort_unless(DB::table('cities')->where('id', $city)->exists(), 404);
 
@@ -36,12 +37,14 @@ class CatalogController extends Controller
             'updated_at'  => now(),
         ]);
 
+        AuditLog::record($admin, 'city.update', 'city', $city, ['name' => $data['name']]);
+
         return $this->done('cities', 'City updated.');
     }
 
     public function destroyCity(Request $request, int $city): RedirectResponse
     {
-        $this->admin($request);
+        $admin = $this->admin($request);
 
         abort_unless(DB::table('cities')->where('id', $city)->exists(), 404);
 
@@ -54,7 +57,9 @@ class CatalogController extends Controller
             return $this->fail('cities', 'This city still has guides, tours, venues or applications and cannot be deleted.');
         }
 
+        $name = DB::table('cities')->where('id', $city)->value('name');
         DB::table('cities')->where('id', $city)->delete();
+        AuditLog::record($admin, 'city.delete', 'city', $city, ['name' => $name]);
 
         return $this->done('cities', 'City deleted.');
     }
@@ -63,7 +68,7 @@ class CatalogController extends Controller
 
     public function updateVenue(Request $request, int $venue): RedirectResponse
     {
-        $this->admin($request);
+        $admin = $this->admin($request);
 
         abort_unless(DB::table('venues_events')->where('id', $venue)->exists(), 404);
 
@@ -89,12 +94,14 @@ class CatalogController extends Controller
             'updated_at'  => now(),
         ]);
 
+        AuditLog::record($admin, 'venue.update', 'venue_event', $venue, ['name' => $data['name']]);
+
         return $this->done('venues', 'Listing updated.');
     }
 
     public function destroyVenue(Request $request, int $venue): RedirectResponse
     {
-        $this->admin($request);
+        $admin = $this->admin($request);
 
         abort_unless(DB::table('venues_events')->where('id', $venue)->exists(), 404);
 
@@ -105,7 +112,9 @@ class CatalogController extends Controller
             return $this->fail('venues', 'This listing is linked to tours or bookings and cannot be deleted.');
         }
 
+        $name = DB::table('venues_events')->where('id', $venue)->value('name');
         DB::table('venues_events')->where('id', $venue)->delete();
+        AuditLog::record($admin, 'venue.delete', 'venue_event', $venue, ['name' => $name]);
 
         return $this->done('venues', 'Listing deleted.');
     }

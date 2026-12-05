@@ -73,6 +73,10 @@
             <label for="settings-iban" class="mt-4 block text-[10px] font-medium uppercase tracking-[0.1em] text-ink/65">SEPA IBAN</label>
             <input id="settings-iban" type="text" name="iban" autocomplete="off" maxlength="42" placeholder="{{ $ibanMasked ?? 'Add the IBAN payouts should go to' }}" class="mt-2 w-full border border-ink-border-strong bg-cream-canvas px-3 py-2.5 text-[13px] tracking-wide placeholder:text-ink/60 focus:border-ink focus:outline-none">
             <p class="mt-1.5 text-[11px] text-ink/60">{{ $ibanMasked ? 'Leave empty to keep the saved account, or type a new IBAN to replace it.' : 'Stored encrypted. Only the first and last characters are shown afterwards.' }}</p>
+
+            <label for="settings-current-password" class="mt-4 block text-[10px] font-medium uppercase tracking-[0.1em] text-ink/65">Current password</label>
+            <input id="settings-current-password" type="password" name="current_password" autocomplete="current-password" class="mt-2 w-full border border-ink-border-strong bg-cream-canvas px-3 py-2.5 text-[13px] focus:border-ink focus:outline-none">
+            <p class="mt-1.5 text-[11px] text-ink/60">Only needed when you change the bank account. Withdrawals pause for 48 hours after a change, and we email you about it.</p>
         </div>
 
         <x-ui.button type="submit" class="mt-6">Save settings</x-ui.button>

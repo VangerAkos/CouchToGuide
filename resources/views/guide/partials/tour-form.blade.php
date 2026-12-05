@@ -68,16 +68,10 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-                <label for="tour-cover-file" class="{{ $label }}">Cover photo</label>
-                <input id="tour-cover-file" type="file" name="cover_image" accept="image/jpeg,image/png,image/webp" class="mt-2 w-full border border-ink-border-strong bg-cream-canvas px-3 py-2 text-[12px] file:mr-3 file:rounded-full file:border file:border-ink-border-strong file:bg-cream-1 file:px-3 file:py-1 file:text-[11px] file:font-medium">
-                <p class="mt-1.5 text-[11px] text-ink/60">JPG, PNG or WebP, up to 4 MB.{{ ($tour->cover_url ?? null) ? ' Leave empty to keep the current photo.' : '' }}</p>
-            </div>
-            <div>
-                <label for="tour-cover" class="{{ $label }}">Or an image URL</label>
-                <input id="tour-cover" type="url" name="cover_image_url" value="{{ $value('cover_image_url', \Illuminate\Support\Str::startsWith((string) ($tour->cover_url ?? ''), 'http') ? $tour->cover_url : null) }}" maxlength="255" placeholder="https://…" class="{{ $input }}">
-            </div>
+        <div>
+            <label for="tour-cover-file" class="{{ $label }}">Cover photo</label>
+            <input id="tour-cover-file" type="file" name="cover_image" accept="image/jpeg,image/png,image/webp" class="mt-2 w-full border border-ink-border-strong bg-cream-canvas px-3 py-2 text-[12px] file:mr-3 file:rounded-full file:border file:border-ink-border-strong file:bg-cream-1 file:px-3 file:py-1 file:text-[11px] file:font-medium">
+            <p class="mt-1.5 text-[11px] text-ink/60">JPG, PNG or WebP, up to 4 MB.{{ ($tour->cover_url ?? null) ? ' Leave empty to keep the current photo.' : '' }}</p>
         </div>
 
         <x-ui.button type="submit" class="mt-2">{{ $tour ? 'Save changes' : 'Create tour' }}</x-ui.button>

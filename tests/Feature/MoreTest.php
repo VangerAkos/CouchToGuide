@@ -241,7 +241,7 @@ class MoreTest extends TestCase
         $city = DB::table('cities')->where('id', $g->city_id)->value('name');
         $this->get('/dashboard?tab=profile')->assertSee('Verify my location now');
         $this->post('/guide/verify-location')->assertSessionHasErrors('action');           // 127.0.0.1 cannot be located
-        Http::fake(['ip-api.com/*' => Http::sequence()->push(['status' => 'success', 'city' => 'Reykjavik'])->push(['status' => 'success', 'city' => $city])]);
+        Http::fake(['ipwho.is/*' => Http::sequence()->push(['success' => true, 'city' => 'Reykjavik'])->push(['success' => true, 'city' => $city])]);
         $this->withServerVariables(['REMOTE_ADDR' => '8.8.8.8']);
         $this->post('/guide/verify-location')->assertSessionHasErrors('action');           // wrong city
         $this->assertFalse((bool) DB::table('guide_data')->where('id', $g->id)->value('verified'));
@@ -311,7 +311,7 @@ class MoreTest extends TestCase
         $this->actingAs($t)->get('/bookings/paypal/return?token=O9')->assertRedirect('/dashboard');
         $this->assertSame($n + 1, DB::table('bookings')->count());
 
-        $this->postJson('/paypal/webhook', ['event_type' => 'PAYMENT.CAPTURE.REFUNDED', 'resource' => ['id' => 'RF', 'links' => [['rel' => 'self', 'href' => 'x'], ['rel' => 'up', 'href' => 'https://api.sandbox.paypal.com/v2/payments/captures/CAPW']]]])->assertOk();
+        $this->postJson('/paypal/webhook', ['event_type' => 'PAYMENT.CAPTURE.REFUNDED', 'resource' => ['id' => 'RF', 'amount' => ['currency_code' => 'EUR', 'value' => number_format($total, 2, '.', '')], 'links' => [['rel' => 'self', 'href' => 'x'], ['rel' => 'up', 'href' => 'https://api.sandbox.paypal.com/v2/payments/captures/CAPW']]]])->assertOk();
         $this->assertSame('refunded', DB::table('payments')->where('booking_id', $b->id)->value('status'));
         $this->assertSame('refunded', DB::table('bookings')->where('id', $b->id)->value('status'));
     }

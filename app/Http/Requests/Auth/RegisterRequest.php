@@ -24,7 +24,9 @@ class RegisterRequest extends FormRequest
     {
         return [
             'name'     => ['required', 'string', 'max:255'],
-            'email'    => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
+            // No unique rule: telling people "this email is taken" reveals who has an account.
+            // The controller handles existing addresses without saying so.
+            'email'    => ['required', 'string', 'email:rfc', 'max:255'],
             'password' => [
                 'required',
                 'confirmed', // expects password_confirmation

@@ -39,25 +39,27 @@ class TravelerController extends Controller
 
     public function cancel(Request $request, PayPal $paypal, int $booking): RedirectResponse
     {
-        $row = $this->ownBooking($request, $booking);
+        // Locked until the update is written, so the guide accepting at the same moment cannot
+        // turn a refunded booking back into a confirmed (and later paid-out) one.
+        [$error, $row, $payment] = DB::transaction(function () use ($request, $paypal, $booking) {
+            $row = $this->ownBooking($request, $booking, lock: true);
 
-        if (! self::canCancel($row)) {
-            return $this->fail('This booking can no longer be cancelled online. Free cancellation ends '.self::FREE_CANCEL_HOURS.' hours before the tour.');
-        }
-
-        $payment = DB::table('payments')->where('booking_id', $row->id)->where('status', 'paid')->first();
-
-        if ($payment && $payment->provider === 'paypal' && $payment->provider_ref) {
-            try {
-                $paypal->refundCapture($payment->provider_ref);
-            } catch (Throwable $e) {
-                Log::error('PayPal refund on traveler cancel failed', ['booking' => $row->id, 'error' => $e->getMessage()]);
-
-                return $this->fail('We could not refund your payment right now, so the booking was not cancelled. Please try again or contact support.');
+            if (! self::canCancel($row)) {
+                return ['This booking can no longer be cancelled online. Free cancellation ends '.self::FREE_CANCEL_HOURS.' hours before the tour.', $row, null];
             }
-        }
 
-        DB::transaction(function () use ($row, $request, $payment) {
+            $payment = DB::table('payments')->where('booking_id', $row->id)->where('status', 'paid')->first();
+
+            if ($payment && $payment->provider === 'paypal' && $payment->provider_ref) {
+                try {
+                    $paypal->refundCapture($payment->provider_ref);
+                } catch (Throwable $e) {
+                    Log::error('PayPal refund on traveler cancel failed', ['booking' => $row->id, 'error' => $e->getMessage()]);
+
+                    return ['We could not refund your payment right now, so the booking was not cancelled. Please try again or contact support.', $row, null];
+                }
+            }
+
             DB::table('bookings')->where('id', $row->id)->update([
                 'status'        => 'cancelled',
                 'cancelled_by'  => $request->user()->id,
@@ -74,7 +76,13 @@ class TravelerController extends Controller
                 ->whereDate('date', substr((string) $row->booking_date, 0, 10))
                 ->where('start_time', $row->start_time)
                 ->update(['is_booked' => false, 'updated_at' => now()]);
+
+            return [null, $row, $payment];
         });
+
+        if ($error !== null) {
+            return $this->fail($error);
+        }
 
         $this->notifyGuide($row, 'booking_cancelled', 'A traveler cancelled their booking', 'The time on '.substr((string) $row->booking_date, 0, 10).' is free again.');
 
@@ -84,17 +92,19 @@ class TravelerController extends Controller
     /** "The guide did not show up" and similar: freezes the money until an admin decides. */
     public function dispute(Request $request, int $booking): RedirectResponse
     {
-        $row = $this->ownBooking($request, $booking);
+        $this->ownBooking($request, $booking); // 404 for someone else's booking before validating
 
         $data = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:1000']]);
-
-        if (! self::canDispute($row)) {
-            return $this->fail('A problem can be reported from the start of the tour until '.PayoutReleaser::HOLD_HOURS.' hours after it ends. Please contact support instead.');
-        }
-
         $user = $request->user();
 
-        DB::transaction(function () use ($row, $data, $user) {
+        // Locked so the hourly payout release cannot complete the booking between the check and the update.
+        [$error, $row] = DB::transaction(function () use ($request, $booking, $data, $user) {
+            $row = $this->ownBooking($request, $booking, lock: true);
+
+            if (! self::canDispute($row)) {
+                return ['A problem can be reported from the start of the tour until '.PayoutReleaser::HOLD_HOURS.' hours after it ends. Please contact support instead.', $row];
+            }
+
             DB::table('bookings')->where('id', $row->id)->update(['status' => 'disputed', 'updated_at' => now()]);
 
             // Lands in the admin helpdesk with the traveler's words.
@@ -114,7 +124,13 @@ class TravelerController extends Controller
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+
+            return [null, $row];
         });
+
+        if ($error !== null) {
+            return $this->fail($error);
+        }
 
         $this->notifyGuide($row, 'booking_disputed', 'A traveler reported a problem with a booking', 'The payment is on hold while our team looks into it.');
 
@@ -173,9 +189,11 @@ class TravelerController extends Controller
         return Carbon::parse(substr((string) $booking->booking_date, 0, 10).' '.$booking->start_time);
     }
 
-    private function ownBooking(Request $request, int $id): object
+    private function ownBooking(Request $request, int $id, bool $lock = false): object
     {
-        $row = DB::table('bookings')->where('id', $id)->where('traveler_id', $request->user()->id)->first();
+        $row = DB::table('bookings')->where('id', $id)->where('traveler_id', $request->user()->id)
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->first();
         abort_if($row === null, 404);
 
         return $row;

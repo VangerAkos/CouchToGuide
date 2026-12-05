@@ -48,7 +48,8 @@ return [
     ],
 
     'geoip' => [
-        'url' => env('GEOIP_URL', 'http://ip-api.com/json/{ip}?fields=status,city'),
+        // Must be https: over plain http anyone on the network path could fake the answer.
+        'url' => env('GEOIP_URL', 'https://ipwho.is/{ip}'),
     ],
 
 ];

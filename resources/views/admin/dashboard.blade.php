@@ -11,19 +11,27 @@
     $todayStr = $now->toDateString();
     $isSuper = $user->admin_role === 'super_admin';
 
-    $tabs = [
-        'overview' => ['label' => 'Overview', 'icon' => 'layout-grid'],
-        'applications' => ['label' => 'Guide Applications', 'icon' => 'user-check'],
-        'travelers' => ['label' => 'Travelers', 'icon' => 'users'],
-        'bookings' => ['label' => 'Bookings', 'icon' => 'calendar'],
-        'cities' => ['label' => 'Cities', 'icon' => 'building'],
-        'venues' => ['label' => 'Events & Venues', 'icon' => 'compass'],
-        'payments' => ['label' => 'Payments & Payouts', 'icon' => 'wallet'],
-        'reviews' => ['label' => 'Reviews & Reports', 'icon' => 'flag'],
-        'tickets' => ['label' => 'Support Tickets', 'icon' => 'life-buoy'],
-        'content' => ['label' => 'Content', 'icon' => 'file-text'],
-        'settings' => ['label' => 'Settings & Roles', 'icon' => 'settings'],
+    // Which team roles may open each tab: the same rules AdminDashboardController applies to the
+    // actions on that tab. super_admin sees everything; an admin without a team role only sees Overview.
+    $allTabs = [
+        'overview' => ['label' => 'Overview', 'icon' => 'layout-grid', 'roles' => ['moderator', 'support']],
+        'applications' => ['label' => 'Guide Applications', 'icon' => 'user-check', 'roles' => ['moderator']],
+        'travelers' => ['label' => 'Travelers', 'icon' => 'users', 'roles' => ['moderator', 'support']],
+        'bookings' => ['label' => 'Bookings', 'icon' => 'calendar', 'roles' => ['support']],
+        'cities' => ['label' => 'Cities', 'icon' => 'building', 'roles' => ['moderator']],
+        'venues' => ['label' => 'Events & Venues', 'icon' => 'compass', 'roles' => ['moderator']],
+        'payments' => ['label' => 'Payments & Payouts', 'icon' => 'wallet', 'roles' => ['support']],
+        'reviews' => ['label' => 'Reviews & Reports', 'icon' => 'flag', 'roles' => ['moderator']],
+        'tickets' => ['label' => 'Support Tickets', 'icon' => 'life-buoy', 'roles' => ['moderator', 'support']],
+        'content' => ['label' => 'Content', 'icon' => 'file-text', 'roles' => ['moderator']],
+        'settings' => ['label' => 'Settings & Roles', 'icon' => 'settings', 'roles' => []],
     ];
+
+    $tabs = array_filter(
+        $allTabs,
+        fn (array $item, string $key) => $isSuper || $key === 'overview' || in_array($user->admin_role, $item['roles'], true),
+        ARRAY_FILTER_USE_BOTH,
+    );
 
     $requestedTab = request()->query('tab');
     $tab = is_string($requestedTab) && array_key_exists($requestedTab, $tabs) ? $requestedTab : 'overview';

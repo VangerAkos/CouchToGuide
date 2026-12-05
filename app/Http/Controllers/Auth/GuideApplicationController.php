@@ -8,7 +8,6 @@ use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
@@ -22,6 +21,9 @@ use Illuminate\View\View;
  */
 class GuideApplicationController extends Controller
 {
+    /** Shown after a visitor's application, whether the address was new or not (both get an email). */
+    public const GUEST_STATUS = 'Application received! We sent you an email. Confirm your email address from it, then log in while our team reviews your application.';
+
     public function show(Request $request): View|RedirectResponse
     {
         $user = $request->user();
@@ -74,6 +76,16 @@ class GuideApplicationController extends Controller
                 return back()->withInput($request->except('password', 'password_confirmation'))
                     ->withErrors(['email' => 'Registration is not allowed for this account.']);
             }
+
+            // An existing address gets the same answer as a new one (so the form does not reveal who
+            // has an account); its owner is emailed and can log in and apply from there.
+            $existing = User::where('email', $data['email'])->first();
+
+            if ($existing) {
+                AuthController::tellOwnerAboutSignupAttempt($existing);
+
+                return redirect()->route('login')->with('status', self::GUEST_STATUS);
+            }
         }
 
         $created = DB::transaction(function () use ($request, $user, $data) {
@@ -100,11 +112,8 @@ class GuideApplicationController extends Controller
 
         if (! $user) {
             event(new Registered($created)); // sends the verification email
-            Auth::login($created);
-            $request->session()->regenerate();
 
-            return redirect()->route('verification.notice')
-                ->with('status', 'Application received. Verify your email while our team reviews it.');
+            return redirect()->route('login')->with('status', self::GUEST_STATUS);
         }
 
         return redirect()->route('guide.apply')->with('status', 'Application received. We will notify you once it has been reviewed.');

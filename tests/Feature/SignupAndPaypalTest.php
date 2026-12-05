@@ -30,17 +30,18 @@ class SignupAndPaypalTest extends TestCase
         $this->post('/become-a-guide', $acct + $this->appFields(['bio' => 'short']))->assertSessionHasErrors('bio');
         $this->assertNull(User::where('email', 'gabi.guide@gmail.com')->first());
         $this->post('/become-a-guide', ['password' => 'weak', 'password_confirmation' => 'weak'] + $acct + $this->appFields())->assertSessionHasErrors('password');
-        $this->post('/become-a-guide', $acct + $this->appFields())->assertSessionHasNoErrors()->assertRedirect('/email/verify');
+        $this->post('/become-a-guide', $acct + $this->appFields())->assertSessionHasNoErrors()->assertRedirect('/login');
         $u = User::where('email', 'gabi.guide@gmail.com')->firstOrFail();
         $this->assertSame(0, (int) $u->role);                                   // not a guide until approved
-        $this->assertAuthenticatedAs($u);
+        $this->assertGuest();                                                    // logs in after confirming the email
         $app = DB::table('guide_applications')->where('user_id', $u->id)->first();
         $this->assertSame('pending', $app->status);
-        $this->get('/email/verify')->assertOk()->assertSee('Application received');
+        $this->get('/login')->assertOk()->assertSee('Application received');
 
         // admin approves → becomes a guide
         $u->forceFill(['email_verified_at' => now()])->save();
         $this->actingAs(User::where('email', 'admin@example.com')->first())->post("/admin/applications/{$app->id}/decision", ['decision' => 'approve'])->assertSessionHas('status');
+        $this->flushSession(); // a new login, not the admin's session (sessions remember whose password they belong to)
         $this->actingAs($u->fresh())->get('/dashboard')->assertOk()->assertSee('Guide workspace');
         $this->get('/become-a-guide')->assertRedirect('/dashboard');
     }

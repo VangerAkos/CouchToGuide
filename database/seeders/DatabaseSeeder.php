@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
@@ -15,6 +16,12 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // The demo data includes admin@example.com (super admin) and many other accounts, all
+        // with the password "password". It must never end up on a real server.
+        if (app()->isProduction()) {
+            throw new RuntimeException('Refusing to seed demo data in production: it creates accounts whose password is "password".');
+        }
+
         $this->call([
             // Lookup data
             SettingSeeder::class,

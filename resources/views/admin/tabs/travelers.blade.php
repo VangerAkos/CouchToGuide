@@ -1,6 +1,7 @@
 @php
     $travelers = $db->table('users')
-        ->where('users.role', 0)
+        // Guides are listed too, so an admin can suspend a guide account as well.
+        ->whereIn('users.role', [\App\Models\User::ROLE_USER, \App\Models\User::ROLE_GUIDE])
         ->when($search !== '', function ($query) use ($search, $likeOp) {
             $like = '%'.$search.'%';
 
@@ -9,7 +10,7 @@
                     ->orWhere('users.email', $likeOp, $like);
             });
         })
-        ->select('users.id', 'users.name', 'users.email', 'users.status', 'users.created_at')
+        ->select('users.id', 'users.name', 'users.email', 'users.role', 'users.status', 'users.created_at')
         ->selectSub(
             $db->table('bookings')->selectRaw('COUNT(*)')->whereColumn('bookings.traveler_id', 'users.id'),
             'bookings_count'
@@ -51,7 +52,12 @@
             @forelse ($travelers as $traveler)
                 <tr class="border-b border-ink-border last:border-b-0">
                     <td class="px-4 py-3.5 align-middle">
-                        <p class="text-[13px]">{{ $traveler->name }}</p>
+                        <p class="text-[13px]">
+                            {{ $traveler->name }}
+                            @if ((int) $traveler->role === \App\Models\User::ROLE_GUIDE)
+                                <span class="ml-1 rounded-full border border-ink-border-strong px-2 py-0.5 text-[10px] uppercase tracking-[0.08em] text-ink/70">Guide</span>
+                            @endif
+                        </p>
                         <p class="text-[11px] text-ink/55">{{ $traveler->email }}</p>
                     </td>
                     <td class="whitespace-nowrap px-4 py-3.5 align-middle text-[13px] tabular-nums">{{ \Illuminate\Support\Carbon::parse($traveler->created_at)->format('Y-m-d') }}</td>

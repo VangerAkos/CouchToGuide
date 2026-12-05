@@ -97,6 +97,21 @@ return [
 
     'cipher' => 'AES-256-CBC',
 
+    /*
+    |--------------------------------------------------------------------------
+    | Trusted Proxies
+    |--------------------------------------------------------------------------
+    |
+    | Behind a load balancer or reverse proxy, list its address(es) here
+    | (comma separated, or "*" only if the app cannot be reached any other
+    | way). Without it every visitor seems to come from the proxy's IP, so IP
+    | bans and rate limits would hit everyone at once. Leave empty when PHP
+    | receives requests directly.
+    |
+    */
+
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
     'key' => env('APP_KEY'),
 
     'previous_keys' => [

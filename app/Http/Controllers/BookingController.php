@@ -168,13 +168,29 @@ class BookingController extends Controller
                 ? DB::table('payments')->where('provider', 'paypal')->where('provider_ref', $captureId)->first()
                 : null;
 
-            if ($payment && $payment->status !== 'refunded') {
+            // "Refunded so far" for this capture, as PayPal reports it on the refund event.
+            $refunded = (float) ($resource['seller_payable_breakdown']['total_refunded_amount']['value']
+                ?? $resource['amount']['value'] ?? 0);
+
+            if ($payment && $payment->status !== 'refunded' && $refunded >= (float) $payment->amount - 0.01) {
                 DB::transaction(function () use ($payment) {
                     DB::table('payments')->where('id', $payment->id)->update(['status' => 'refunded', 'updated_at' => now()]);
                     DB::table('bookings')->where('id', $payment->booking_id)
                         ->whereNotIn('status', ['cancelled', 'refunded'])
                         ->update(['status' => 'refunded', 'updated_at' => now()]);
                 });
+            } elseif ($payment && $payment->status !== 'refunded') {
+                // A partial refund (e.g. a PayPal dispute settled in part) must not wipe out the whole
+                // booking. Hold the guide's money if it is not released yet, and leave it to an admin.
+                DB::table('bookings')->where('id', $payment->booking_id)
+                    ->whereIn('status', ['pending', 'confirmed'])
+                    ->update(['status' => 'disputed', 'updated_at' => now()]);
+
+                Log::warning('Partial PayPal refund needs an admin decision', [
+                    'booking'  => $payment->booking_id,
+                    'refunded' => $refunded,
+                    'paid'     => (float) $payment->amount,
+                ]);
             }
         }
 
