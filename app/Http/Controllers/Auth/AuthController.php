@@ -61,7 +61,7 @@ class AuthController extends Controller
  
     public function showLogin(): View
     {
-        return view('auth.login');
+        return view('pages.auth.login');
     }
  
     public function login(LoginRequest $request): RedirectResponse
@@ -102,7 +102,7 @@ class AuthController extends Controller
  
         $user->update(['ip_address' => $request->ip()]);
  
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended(route('home'));
     }
  
     public function logout(Request $request): RedirectResponse
@@ -112,7 +112,7 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
  
-        return redirect()->route('login');
+        return redirect()->route('home');
     }
  
     /* ---------- Email verification ---------- */

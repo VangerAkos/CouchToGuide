@@ -1,8 +1,8 @@
-@props(['itemId', 'label' => 'item'])
+@props(['itemType', 'itemId', 'label' => 'item'])
 
 <button
     type="button"
-    data-save-button="{{ $itemId }}"
+    data-save-button="{{ $itemType }}:{{ $itemId }}"
     data-label-save="Save {{ $label }}"
     data-label-remove="Remove {{ $label }} from saved"
     aria-pressed="false"
