@@ -97,8 +97,8 @@
                                             <x-ui.button type="submit" size="sm" variant="outline">Cancel booking</x-ui.button>
                                         </form>
                                     @elseif ($canDispute)
-                                        <details class="text-left">
-                                            <summary class="cursor-pointer list-none text-right text-[13px] font-medium underline underline-offset-4">Report a problem</summary>
+                                        <details class="flex flex-col text-left">
+                                            <summary class="ml-auto inline-flex min-h-9 w-fit cursor-pointer list-none items-center justify-center whitespace-nowrap rounded-full border border-ink-border-strong px-4 py-2 text-sm font-medium transition-colors hover:bg-cream-4">Report a problem</summary>
                                             <form method="POST" action="{{ route('traveler.bookings.dispute', $booking->id) }}" class="mt-2 w-56 space-y-2">
                                                 @csrf
                                                 <label for="dispute-{{ $booking->id }}" class="sr-only">What went wrong?</label>
@@ -107,8 +107,8 @@
                                             </form>
                                         </details>
                                     @elseif ($canReview)
-                                        <details class="text-left">
-                                            <summary class="cursor-pointer list-none text-right text-[13px] font-medium underline underline-offset-4">Leave a review</summary>
+                                        <details class="flex flex-col text-left">
+                                            <summary class="ml-auto inline-flex min-h-9 w-fit cursor-pointer list-none items-center justify-center whitespace-nowrap rounded-full border border-ink-border-strong px-4 py-2 text-sm font-medium transition-colors hover:bg-cream-4">Leave a review</summary>
                                             <form method="POST" action="{{ route('traveler.bookings.review', $booking->id) }}" class="mt-2 w-56 space-y-2">
                                                 @csrf
                                                 <label for="rating-{{ $booking->id }}" class="sr-only">Rating</label>

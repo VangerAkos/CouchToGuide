@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Search', 'description' => 'Search in-person local guides, tours, events and venues.'])
+@extends('layouts.app', ['title' => 'Search', 'description' => 'Search in-person local guides, tours, events and venues across the Balkans.'])
 
 @section('content')
     @php
@@ -8,7 +8,7 @@
     @endphp
 
     <section class="container-page py-12">
-        <x-ui.section-heading eyebrow="Search" title="Find your in-person guide" />
+        <x-ui.section-heading eyebrow="Search" title="Find your in-person guide in the Balkans" />
 
         <x-ui.card tone="tone1" class="mt-8">
             <form method="GET" action="{{ route('search') }}" role="search" class="grid gap-5 md:grid-cols-2 lg:grid-cols-5 lg:items-end">
@@ -19,12 +19,7 @@
 
                 <div>
                     <label for="filter-city" class="{{ $label }}">City</label>
-                    <select id="filter-city" name="city" class="{{ $input }}">
-                        <option value="">All cities</option>
-                        @foreach ($cities as $item)
-                            <option value="{{ $item->slug }}" @selected($citySlug === $item->slug)>{{ $item->name }}, {{ $item->country }}</option>
-                        @endforeach
-                    </select>
+                    <x-city-picker :cities="$cities" :value="$cityText" id="filter-city" placeholder="All cities" :input-class="$input" />
                 </div>
 
                 <div>
@@ -52,6 +47,8 @@
                 </div>
 
                 <div class="flex items-center gap-3 md:col-span-2 lg:col-span-4 lg:justify-end">
+                    <a href="{{ route('match') }}" class="link-underline text-sm">Not sure? Match me with a guide</a>
+                    <a href="{{ route('cities.index') }}" class="link-underline text-sm">See all cities</a>
                     <a href="{{ route('search') }}" class="link-underline text-sm">Clear filters</a>
                     <x-ui.button type="submit">
                         <x-icon name="search" class="h-4 w-4" />

@@ -131,7 +131,8 @@ class CrucialTest extends TestCase
     {
         $guideName = $this->activeGuideName();
 
-        $this->get('/search?type=guides')->assertOk()->assertSee($guideName);
+        // There is more than one page of guides, so look the guide up by name.
+        $this->get('/search?type=guides&q='.urlencode($guideName))->assertOk()->assertSee($guideName);
     }
 
     public function test_search_by_keyword_finds_a_tour_and_ignores_upper_or_lower_case(): void

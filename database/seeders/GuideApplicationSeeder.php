@@ -9,10 +9,12 @@ class GuideApplicationSeeder extends Seeder
 {
     private const SAMPLE_TITLES = [
         'Hidden courtyards of the old town',
-        'Street food crawl',
+        'Burek, ćevapi and coffee crawl',
         'Sunset walk along the river',
-        'Communist-era architecture tour',
-        'Local markets and coffee culture',
+        'Socialist-era architecture tour',
+        'Green markets and coffee culture',
+        'Rakija tasting with a local',
+        'Fortress walls and viewpoints',
     ];
 
     public function run(): void

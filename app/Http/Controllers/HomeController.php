@@ -20,6 +20,9 @@ class HomeController extends Controller
                 ->orderBy('name')
                 ->get(),
 
+            // Every city, for the search bar (the cards above show featured ones only).
+            'allCities' => City::orderBy('name')->get(['id', 'name', 'country', 'slug']),
+
             'cityCount' => City::count(),
 
             'venuesEvents' => VenueEvent::where('is_featured', true)

@@ -7,18 +7,19 @@
     {{ $attributes->class('w-full rounded-3xl border border-ink-border-strong bg-cream-1 p-2 lg:rounded-full') }}
 >
     <div class="grid grid-cols-1 gap-1 md:grid-cols-2 lg:flex lg:items-center lg:gap-0">
-        <label class="flex items-center gap-3 rounded-2xl px-4 py-2.5 lg:flex-1 lg:rounded-none lg:border-r lg:border-ink-border">
+        <div class="flex items-center gap-3 rounded-2xl px-4 py-2.5 lg:flex-1 lg:rounded-none lg:border-r lg:border-ink-border">
             <x-icon name="map-pin" class="h-4 w-4 text-ink/70" />
-            <span class="flex w-full min-w-0 flex-col">
-                <span class="text-[10px] font-medium uppercase tracking-[0.08em] text-ink/65">City</span>
-                <select name="city" class="w-full cursor-pointer truncate bg-transparent text-sm font-medium focus:outline-none">
-                    <option value="">All cities</option>
-                    @foreach ($cities as $item)
-                        <option value="{{ $item->slug }}" @selected($city === $item->slug)>{{ $item->name }}, {{ $item->country }}</option>
-                    @endforeach
-                </select>
-            </span>
-        </label>
+            <div class="flex w-full min-w-0 flex-col">
+                <label for="hero-city" class="text-[10px] font-medium uppercase tracking-[0.08em] text-ink/65">City</label>
+                <x-city-picker
+                    :cities="$cities"
+                    :value="$city"
+                    id="hero-city"
+                    placeholder="All cities — type to search"
+                    input-class="w-full truncate bg-transparent text-sm font-medium placeholder:font-normal placeholder:text-ink/45 focus:outline-none"
+                />
+            </div>
+        </div>
 
         <label class="flex items-center gap-3 rounded-2xl px-4 py-2.5 lg:flex-[1.2] lg:rounded-none lg:border-r lg:border-ink-border">
             <x-icon name="compass" class="h-4 w-4 text-ink/70" />
@@ -28,7 +29,7 @@
                     type="text"
                     name="q"
                     value="{{ $query }}"
-                    placeholder="Opera house, thermal bath, market..."
+                    placeholder="Fortress, old bazaar, festival..."
                     autocomplete="off"
                     class="w-full bg-transparent text-sm placeholder:text-ink/45 focus:outline-none"
                 >

@@ -9,6 +9,7 @@ use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BrowseController;
 use App\Http\Controllers\Guide\GuideDashboardController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\MatchController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\TravelerController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,8 @@ Route::get('/', HomeController::class)->name('home');
 // Public browsing.
 Route::get('search', [BrowseController::class, 'search'])->name('search');
 Route::get('guide/{guide}', [BrowseController::class, 'guide'])->whereNumber('guide')->name('guides.show');
+Route::get('match', MatchController::class)->name('match');
+Route::get('cities', [BrowseController::class, 'cities'])->name('cities.index');
 Route::get('city/{slug}', [BrowseController::class, 'city'])->name('cities.show');
 Route::get('event/{venue}', [BrowseController::class, 'event'])->whereNumber('venue')->name('events.show');
 

@@ -34,14 +34,14 @@ class UserSeeder extends Seeder
                     'phone'              => $i % 3 === 0 ? fake()->e164PhoneNumber() : null,
                     'avatar_url'         => $i % 2 === 0 ? "https://i.pravatar.cc/300?u=user{$i}" : null,
                     'status'             => $i >= 49 ? 'suspended' : 'active',
-                    'preferred_language' => fake()->randomElement(['en', 'sr', 'de', 'fr', null]),
+                    'preferred_language' => fake()->randomElement(['en', 'sr', 'de', 'fr', 'hr', 'bs', null]),
                     'preferred_currency' => fake()->randomElement(['EUR', 'RSD', 'USD', null]),
                 ]
             );
         }
 
-        // 20 guides. Their guide_data rows are created in GuideDataSeeder.
-        for ($i = 1; $i <= 20; $i++) {
+        // 60 guides. Their guide_data rows are created in GuideDataSeeder.
+        for ($i = 1; $i <= 60; $i++) {
             $this->upsertUser(
                 fake()->name(),
                 "guide{$i}@example.com",
@@ -51,7 +51,7 @@ class UserSeeder extends Seeder
                 [
                     'phone'              => fake()->e164PhoneNumber(),
                     'avatar_url'         => "https://i.pravatar.cc/300?u=guide{$i}",
-                    'preferred_language' => fake()->randomElement(['en', 'sr']),
+                    'preferred_language' => fake()->randomElement(['en', 'sr', 'hr', 'bs', 'sl', 'mk', 'sq', 'bg']),
                     'preferred_currency' => 'EUR',
                 ]
             );

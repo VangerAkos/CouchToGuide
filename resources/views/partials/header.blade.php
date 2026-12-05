@@ -4,6 +4,7 @@
         ['label' => 'Events & Venues', 'hash' => 'events'],
         ['label' => 'Guides', 'hash' => 'guides'],
         ['label' => 'How it works', 'hash' => 'how-it-works'],
+        ['label' => 'Match me', 'url' => route('match')],
     ];
 
     $user = auth()->user();
@@ -19,7 +20,7 @@
 
         <nav aria-label="Primary navigation" class="hidden items-center gap-5 text-sm text-ink/80 md:flex lg:gap-7">
             @foreach ($navLinks as $link)
-                <a href="{{ route('home') }}#{{ $link['hash'] }}" class="link-underline shrink-0 whitespace-nowrap py-1 transition-colors hover:text-ink">{{ $link['label'] }}</a>
+                <a href="{{ $link['url'] ?? route('home').'#'.$link['hash'] }}" class="link-underline shrink-0 whitespace-nowrap py-1 transition-colors hover:text-ink">{{ $link['label'] }}</a>
             @endforeach
         </nav>
 
@@ -81,7 +82,7 @@
         <div class="container-page py-6">
             <nav aria-label="Mobile navigation" class="flex flex-col">
                 @foreach ($navLinks as $link)
-                    <a href="{{ route('home') }}#{{ $link['hash'] }}" data-mobile-nav-link class="py-2.5 text-base font-medium">{{ $link['label'] }}</a>
+                    <a href="{{ $link['url'] ?? route('home').'#'.$link['hash'] }}" data-mobile-nav-link class="py-2.5 text-base font-medium">{{ $link['label'] }}</a>
                 @endforeach
             </nav>
 

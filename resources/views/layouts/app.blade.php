@@ -6,10 +6,10 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#ededce">
 
-    <title>{{ isset($title) ? $title.' — CouchToGuide' : 'CouchToGuide — In-Person Local Tour Guides' }}</title>
-    <meta name="description" content="{{ $description ?? 'Book verified in-person local tour guides for cities, events, and iconic venues across Europe. No virtual tours—real people, real places.' }}">
-    <meta property="og:title" content="{{ $title ?? 'CouchToGuide — In-Person Local Tour Guides' }}">
-    <meta property="og:description" content="{{ $description ?? 'Book verified in-person local tour guides for cities, events, and iconic venues across Europe.' }}">
+    <title>{{ isset($title) ? $title.' — CouchToGuide' : 'CouchToGuide — In-Person Local Tour Guides in the Balkans' }}</title>
+    <meta name="description" content="{{ $description ?? 'Book verified in-person local tour guides for cities, events, and iconic venues across the Balkans. No virtual tours—real people, real places.' }}">
+    <meta property="og:title" content="{{ $title ?? 'CouchToGuide — In-Person Local Tour Guides in the Balkans' }}">
+    <meta property="og:description" content="{{ $description ?? 'Book verified in-person local tour guides for cities, events, and iconic venues across the Balkans.' }}">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
 

@@ -8,7 +8,7 @@
             <div @class(['flex flex-col justify-between', 'lg:col-span-7' => $hero?->image_url, 'lg:col-span-12' => ! $hero?->image_url])>
                 <div>
                     <p class="text-xs font-medium uppercase tracking-[0.1em] text-ink/65">
-                        In-person local guides · {{ $cityCount }} {{ \Illuminate\Support\Str::plural('city', $cityCount) }}
+                        In-person local guides across the Balkans · {{ $cityCount }} {{ \Illuminate\Support\Str::plural('city', $cityCount) }}
                     </p>
                     @if ($hero?->title)
                         <h1 class="mt-4 text-4xl font-light leading-[1.1] tracking-tight sm:text-5xl lg:text-[56px] lg:leading-[1.06]">{{ $hero->title }}</h1>
@@ -16,6 +16,14 @@
                     @if ($hero?->text)
                         <p class="mt-5 max-w-xl text-base leading-relaxed text-ink/80 md:text-lg">{{ $hero->text }}</p>
                     @endif
+
+                    <div class="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2">
+                        <x-ui.button :href="route('match')" size="lg">
+                            <x-icon name="compass" class="h-4 w-4" />
+                            <span>Match me with a guide</span>
+                        </x-ui.button>
+                        <span class="text-sm text-ink/70">Six quick questions, one guide who fits.</span>
+                    </div>
                 </div>
 
                 <ul class="mt-8 flex flex-col gap-3 border-t border-ink-border pt-6 text-sm text-ink/75 sm:flex-row sm:flex-wrap sm:gap-x-6">
@@ -46,6 +54,6 @@
             @endif
         </div>
 
-        <x-search-bar :cities="$cities" class="mt-10" />
+        <x-search-bar :cities="$allCities" class="mt-10" />
     </div>
 </section>

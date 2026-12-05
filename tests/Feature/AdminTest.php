@@ -110,13 +110,13 @@ class AdminTest extends TestCase
         $this->post('/admin/venues', ['city_id' => $city->id, 'type' => 'event', 'name' => 'Fado night'])->assertSessionHasErrors('start_date');
         $this->post('/admin/venues', ['city_id' => $city->id, 'type' => 'event', 'name' => 'Fado night', 'start_date' => '2027-01-10', 'end_date' => '2027-01-09'])->assertSessionHasErrors('end_date');
         $this->post('/admin/venues', ['city_id' => $city->id, 'type' => 'event', 'name' => 'Fado night', 'start_date' => '2027-01-10', 'end_date' => '2027-01-12'])->assertSessionHasNoErrors();
-        $this->post('/admin/venues', ['city_id' => $city->id, 'type' => 'venue', 'name' => 'Old tower', 'start_date' => '2027-01-10'])->assertSessionHasNoErrors();
-        $v = DB::table('venues_events')->where('name', 'Old tower')->first();
+        $this->post('/admin/venues', ['city_id' => $city->id, 'type' => 'venue', 'name' => 'A1 Test Tower', 'start_date' => '2027-01-10'])->assertSessionHasNoErrors();
+        $v = DB::table('venues_events')->where('name', 'A1 Test Tower')->first();
         $this->assertNull($v->start_date);
         $this->post("/admin/venues/{$v->id}/featured", ['is_featured' => '1']);
         $this->assertTrue((bool) DB::table('venues_events')->where('id', $v->id)->value('is_featured'));
-        $this->get('/dashboard?tab=venues')->assertOk()->assertSee('Old tower');
-        $this->get('/dashboard?tab=venues&type=event')->assertOk()->assertSee('Fado night')->assertDontSee('Old tower');
+        $this->get('/dashboard?tab=venues&q=test+tower')->assertOk()->assertSee('A1 Test Tower')->assertDontSee('Fado night');
+        $this->get('/dashboard?tab=venues&type=event&q=fado')->assertOk()->assertSee('Fado night')->assertDontSee('A1 Test Tower');
     }
 
     public function test_payments(): void

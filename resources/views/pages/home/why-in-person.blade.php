@@ -27,7 +27,7 @@
                 <p class="eyebrow">Why in-person only</p>
                 <h2 class="section-title mt-3">No webcams. No audio loops. Just real presence.</h2>
                 <p class="mt-4 text-base leading-relaxed text-ink/80">
-                    Cities happen in side alleys, bakery doorways, and unplanned detours when rain starts or a courtyard gate happens to be open. CouchToGuide exists exclusively for in-person encounters.
+                    Cities happen in side alleys, bakery doorways, and unplanned detours when rain starts or a courtyard gate happens to be open. CouchToGuide exists exclusively for in-person encounters across the Balkans.
                 </p>
 
                 <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">

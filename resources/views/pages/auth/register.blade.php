@@ -3,7 +3,7 @@
 @section('auth-content')
     <p class="eyebrow">Get started</p>
     <h1 class="mt-2 text-3xl font-light">Create account</h1>
-    <p class="mt-2 text-sm text-ink/75">Join CouchToGuide to book in-person guides and plan your next meetup.</p>
+    <p class="mt-2 text-sm text-ink/75">Join CouchToGuide to book in-person guides across the Balkans and plan your next meetup.</p>
 
     <form method="POST" action="{{ route('register') }}" class="mt-6 space-y-4">
         @csrf

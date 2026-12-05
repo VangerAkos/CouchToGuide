@@ -18,6 +18,15 @@ class LanguageSeeder extends Seeder
             'it' => 'Italian',
             'hu' => 'Hungarian',
             'ru' => 'Russian',
+            'hr' => 'Croatian',
+            'bs' => 'Bosnian',
+            'sl' => 'Slovenian',
+            'mk' => 'Macedonian',
+            'sq' => 'Albanian',
+            'bg' => 'Bulgarian',
+            'el' => 'Greek',
+            'tr' => 'Turkish',
+            'ro' => 'Romanian',
         ];
 
         foreach ($languages as $code => $name) {

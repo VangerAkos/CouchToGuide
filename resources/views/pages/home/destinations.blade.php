@@ -2,8 +2,8 @@
     <section id="destinations" class="border-t border-ink-border bg-cream-1 py-14 md:py-20">
         <div class="container-page">
             <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-                <x-ui.section-heading eyebrow="Destinations" title="Popular cities to walk with a local" />
-                <a href="{{ url('/search') }}" class="link-underline inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium">
+                <x-ui.section-heading eyebrow="Destinations" title="Popular Balkan cities to walk with a local" />
+                <a href="{{ route('cities.index') }}" class="link-underline inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium">
                     <span>Explore all destinations</span>
                     <x-icon name="arrow-right" />
                 </a>

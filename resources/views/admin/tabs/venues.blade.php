@@ -11,6 +11,10 @@
     $typeParam = request()->query('type');
     $type = is_string($typeParam) && array_key_exists($typeParam, $filters) ? $typeParam : 'all';
 
+    $qParam = request()->query('q');
+    $search = is_string($qParam) ? trim($qParam) : '';
+    $like = $db->connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+
     if ($showForm) {
         $allCities = $db->table('cities')->orderBy('name')->get(['id', 'name', 'country']);
     } else {
@@ -22,6 +26,9 @@
                 'tours_count'
             )
             ->when($type !== 'all', fn ($query) => $query->where('venues_events.type', $type))
+            ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
+                ->where('venues_events.name', $like, '%'.$search.'%')
+                ->orWhere('cities.name', $like, '%'.$search.'%')))
             ->orderByDesc('venues_events.is_featured')
             ->orderBy('venues_events.name')
             ->paginate(15)
@@ -132,7 +139,17 @@
         </x-ui.button>
     </x-guide.page-heading>
 
-    <div class="mt-6 overflow-x-auto border border-ink-border bg-cream-1">
+    <form method="GET" action="{{ route('dashboard') }}" role="search" class="mt-6 flex max-w-[420px] items-center gap-2">
+        <input type="hidden" name="tab" value="venues">
+        @if ($type !== 'all')
+            <input type="hidden" name="type" value="{{ $type }}">
+        @endif
+        <label for="venue-search" class="sr-only">Search events and venues</label>
+        <input id="venue-search" type="search" name="q" value="{{ $search }}" placeholder="Search by name or city…" class="h-[34px] w-full rounded-full border border-ink-border-strong bg-cream-1 px-4 text-xs placeholder:text-ink/50 focus:border-ink focus:outline-none">
+        <x-ui.button size="sm" variant="outline" type="submit">Search</x-ui.button>
+    </form>
+
+    <div class="mt-4 overflow-x-auto border border-ink-border bg-cream-1">
         <table class="w-full min-w-[820px] lg:min-w-0 text-left text-sm">
             <thead class="border-b border-ink-border bg-cream-2 text-[10px] uppercase tracking-[0.1em] text-ink/70">
                 <tr>

@@ -1,13 +1,17 @@
-After pulling app </br>
-nvm use </br>
-If not it sais not installed or cant find </br>
-nvm install </br>
-then </br>
-npm install </br>
-composer install </br>
-dependencies done after this </br>
-php artisan migrate </br>
-php artisan db:seed </br>
-php artisan serve </br> </br>
+# CouchToGuide
 
-!!! THIS MIGHT CHANGE AS WE ADD MORE THINGS PLEASE ALWAYS CHECK IF THERE ARE NEW INSTRUCTION !!!
+CouchToGuide is a marketplace for booking verified in-person local tour guides across the Balkans, by city and by event or venue. Real places, face to face.
+
+See PROJECT_GUIDE.md for setup, accounts, flows and tests.
+
+Quick setup:
+
+```sh
+nvm use
+nvm install
+npm install
+composer install
+php artisan migrate
+php artisan db:seed
+php artisan serve
+```

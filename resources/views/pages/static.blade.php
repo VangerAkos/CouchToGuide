@@ -7,7 +7,11 @@
             <h1 class="mt-2 text-3xl font-light">{{ $block->title }}</h1>
 
             @foreach (preg_split('/\R{2,}/', trim((string) $block->text)) as $paragraph)
-                <p class="mt-4 text-base leading-relaxed text-ink/80">{{ $paragraph }}</p>
+                @if (str_starts_with($paragraph, '## '))
+                    <h2 class="mt-10 text-xl font-light tracking-tight">{{ trim(substr($paragraph, 3)) }}</h2>
+                @else
+                    <p class="mt-4 text-base leading-relaxed text-ink/80">{{ $paragraph }}</p>
+                @endif
             @endforeach
 
             @if ($page === 'contact' && $supportEmail)

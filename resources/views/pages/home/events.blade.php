@@ -10,7 +10,7 @@
     <section id="events" class="border-t border-ink-border bg-cream-canvas py-14 md:py-20" data-filter-group>
         <div class="container-page">
             <div class="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-                <x-ui.section-heading eyebrow="Events & Venues" title="Meet a guide right at the entrance" />
+                <x-ui.section-heading eyebrow="Events & Venues across the Balkans" title="Meet a guide right at the entrance" />
 
                 <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter events and venues">
                     @foreach ($eventFilters as $value => $label)

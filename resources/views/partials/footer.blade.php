@@ -3,6 +3,7 @@
 
     $footerColumns = [
         'Platform' => [
+            ['label' => 'All Cities', 'url' => url('/cities')],
             ['label' => 'Browse All Guides', 'url' => url('/search')],
             ['label' => 'Become a Guide', 'url' => url('/become-a-guide')],
         ],
@@ -22,7 +23,7 @@
             <div class="md:col-span-4">
                 <a href="{{ route('home') }}" class="text-xl font-medium tracking-tight">CouchToGuide</a>
                 <p class="mt-4 max-w-sm text-sm leading-relaxed text-ink/75">
-                    An in-person marketplace connecting travelers with verified local guides across European cities, cultural events, and historic venues. Real places, face to face.
+                    An in-person marketplace connecting travelers with verified local guides across Balkan cities, cultural events, and historic venues. Real places, face to face.
                 </p>
             </div>
 
@@ -56,7 +57,7 @@
         </div>
 
         <div class="mt-12 flex flex-col items-start justify-between gap-4 border-t border-ink-border pt-6 text-xs text-ink/60 sm:flex-row sm:items-center md:mt-14">
-            <p>© {{ now()->year }} CouchToGuide. In-person local experiences only.</p>
+            <p>© {{ now()->year }} CouchToGuide. In-person local experiences in the Balkans.</p>
             <div class="flex items-center gap-6">
                 <a href="{{ url('/terms') }}" class="link-underline hover:text-ink">Terms</a>
                 <a href="{{ url('/privacy') }}" class="link-underline hover:text-ink">Privacy</a>

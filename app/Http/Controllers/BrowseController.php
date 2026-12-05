@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class BrowseController extends Controller
@@ -40,7 +41,10 @@ class BrowseController extends Controller
         ])->valid();
 
         $q = trim((string) ($input['q'] ?? ''));
-        $citySlug = (string) ($input['city'] ?? '');
+        // The city box is free text: it may hold a slug (old links), a city name or part of one.
+        $cityText = trim((string) ($input['city'] ?? ''));
+        $cityIds = $cityText === '' ? null : $this->matchCities($cityText)->pluck('id')->all();
+        $exactCity = $cityText === '' ? null : City::where('slug', $cityText)->value('name');
         $languageCode = (string) ($input['language'] ?? '');
         $date = (string) ($input['date'] ?? '');
         $type = $input['type'] ?? ($fromHomeBar ? 'events' : 'guides');
@@ -66,8 +70,8 @@ class BrowseController extends Controller
                         ->orWhereHas('guide.user', fn (Builder $u) => $u->where('users.name', $op, $like));
                 });
             }
-            if ($citySlug !== '') {
-                $query->whereHas('city', fn (Builder $c) => $c->where('cities.slug', $citySlug));
+            if ($cityIds !== null) {
+                $query->whereIn('tours.city_id', $cityIds);
             }
             if ($languageCode !== '') {
                 $query->whereHas('guide.languages', fn (Builder $l) => $l->where('languages.code', $languageCode));
@@ -91,8 +95,8 @@ class BrowseController extends Controller
                         ->orWhere('venues_events.address', $op, $like);
                 });
             }
-            if ($citySlug !== '') {
-                $query->whereHas('city', fn (Builder $c) => $c->where('cities.slug', $citySlug));
+            if ($cityIds !== null) {
+                $query->whereIn('venues_events.city_id', $cityIds);
             }
             if ($date !== '') {
                 // Venues without dates are open year-round; events must cover the chosen day.
@@ -126,8 +130,8 @@ class BrowseController extends Controller
                         ->orWhereHas('city', fn (Builder $c) => $c->where('cities.name', $op, $like));
                 });
             }
-            if ($citySlug !== '') {
-                $query->whereHas('city', fn (Builder $c) => $c->where('cities.slug', $citySlug));
+            if ($cityIds !== null) {
+                $query->whereIn('guide_data.city_id', $cityIds);
             }
             if ($languageCode !== '') {
                 $query->whereHas('languages', fn (Builder $l) => $l->where('languages.code', $languageCode));
@@ -140,12 +144,52 @@ class BrowseController extends Controller
             'results' => $results,
             'type' => $type,
             'q' => $q,
-            'citySlug' => $citySlug,
+            'cityText' => $exactCity ?? $cityText,
             'languageCode' => $languageCode,
             'date' => $date,
             'cities' => City::orderBy('name')->get(['id', 'name', 'country', 'slug']),
             'languages' => Language::orderBy('name')->get(['id', 'code', 'name']),
         ]);
+    }
+
+    /** Every city, with an optional name or country search. */
+    public function cities(Request $request): View
+    {
+        $q = $request->query('q');
+        $q = is_string($q) ? mb_substr(trim($q), 0, 100) : '';
+
+        $query = $q === '' ? City::query() : $this->matchCities($q);
+
+        return view('pages.browse.cities', [
+            'q' => $q,
+            'total' => City::count(),
+            'cities' => $query
+                ->withCount(['guides' => fn (Builder $g) => $this->constrainActiveGuide($g)])
+                ->withMin(['guides' => fn (Builder $g) => $this->constrainActiveGuide($g)], 'price_per_hour')
+                ->orderBy('name')
+                ->get(),
+        ]);
+    }
+
+    /**
+     * Cities whose slug, name or country matches the text. The slug comparison makes
+     * "nis" find "Niš" and "cacak" find "Čačak" on every database.
+     */
+    private function matchCities(string $text): Builder
+    {
+        $op = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+        $like = '%'.$text.'%';
+        $slug = Str::slug($text);
+
+        return City::query()->where(function (Builder $w) use ($text, $op, $like, $slug) {
+            $w->where('cities.slug', $text)
+                ->orWhere('cities.name', $op, $like)
+                ->orWhere('cities.country', $op, $like);
+
+            if ($slug !== '') {
+                $w->orWhere('cities.slug', 'like', '%'.$slug.'%');
+            }
+        });
     }
 
     public function guide(int $guide): View

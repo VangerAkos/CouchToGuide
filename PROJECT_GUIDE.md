@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-05. This file is kept in step with the code: when a feature changes, this guide is updated with it._
 
-CouchToGuide is a marketplace where travelers book verified, in-person local tour guides by city and by event or venue. This file explains how to run the project, who can log in, how the main flows work, and how to run the tests.
+CouchToGuide is a marketplace where travelers book verified, in-person local tour guides across the Balkans, by city and by event or venue. This file explains how to run the project, who can log in, how the main flows work, and how to run the tests.
 
 ## 1. Running the project
 
@@ -25,6 +25,19 @@ php artisan schedule:work      # releases guide earnings every hour
 
 `php artisan migrate:fresh --seed` wipes the database and re-creates the demo data. Use it only when you have nothing to keep.
 
+### Demo data (Balkans only)
+
+The seeders fill the site with Balkan content only:
+
+- **15 cities:** Belgrade, Novi Sad, Niš, Sarajevo, Mostar, Zagreb, Split, Dubrovnik, Ljubljana, Kotor, Podgorica, Skopje, Ohrid, Tirana, Sofia. The list is in `database/seeders/CitySeeder.php`.
+- **90 events and venues:** 4 real places and 2 events per city, in `database/seeders/VenueEventSeeder.php`. Event dates are set relative to today so there are always upcoming ones. Coordinates are approximate.
+- **About 200 tours:** every approved guide gets 4 to 6 tours. Live tours are spread over the city's events and venues in turn, so every event and venue has at least one tour to book. Titles are in `database/seeders/TourSeeder.php`.
+- **60 guides and 50 travelers**, plus 17 languages. Five guides out of every eight are approved and live (37 in total), so every city has two or three bookable guides.
+
+The home page cards show featured cities only; the search bar and `/cities` always list all of them. The city box is the `x-city-picker` Blade component with `resources/js/modules/city-picker.js` (run `npm run dev` or `npm run build` after pulling so the script and styles are compiled).
+
+To add a city, add it to `CitySeeder::CITIES` and give it venues and events under the same slug in `VenueEventSeeder`. If the seed data was changed and you want it in your database, run `php artisan migrate:fresh --seed` (this wipes everything in the database first).
+
 ## 2. Demo accounts
 
 Every seeded account has the password `password`.
@@ -34,8 +47,10 @@ Every seeded account has the password `password`.
 | `admin@example.com` | Super admin: can do everything |
 | `moderator@example.com` | Moderator: applications, travelers, reviews, cities, venues, content, tickets |
 | `support@example.com` | Support: tickets, travelers, refunds and disputes |
-| `guide1`, `guide5`, `guide9`, `guide13`, `guide17` `@example.com` | Approved guides with tours, bookings and earnings |
-| `guide2`, `guide6`, … `@example.com` | Guides still waiting for approval |
+| `guide1`, `guide2`, `guide4`, `guide5`, `guide7` `@example.com` (then the same pattern every 8: `guide9`, `guide10`, `guide12`, …) | Approved guides with tours, bookings and earnings. `guide1` is in Belgrade, `guide2` in Novi Sad, `guide4` in Sarajevo |
+| `guide3`, `guide11`, `guide19`, … `@example.com` | Verified guides still waiting for approval |
+| `guide6`, `guide8`, `guide14`, `guide16`, … `@example.com` | Guides who are not verified yet |
+| `guide60@example.com` | Guide account with no profile yet |
 | `user1@example.com` … `user50@example.com` | Travelers |
 | `user10`, `user20`, `user30`, `user40`, `user50` | Travelers whose email is not verified |
 | `user49`, `user50` | Suspended travelers (cannot log in) |
@@ -73,6 +88,19 @@ Run `php artisan config:clear` after changing `.env`.
 - From the start of the tour until 24 hours after it ends, a traveler can report a problem. The booking becomes `disputed`, the money is frozen, and a support ticket is opened.
 - An admin can refund a booking or resolve a dispute.
 
+### Reviews
+- A traveler can review a tour once its booking is `completed` (24 hours after the tour ended), one review per booking.
+- Where: log in as the traveler, open `/dashboard`, and in **My bookings** click **Leave a review** in the Actions column. Pick 1 to 5 stars and optionally write a comment.
+- The review appears on the guide's public page and in the guide's Reviews tab, where the guide can reply. Admins can remove flagged reviews.
+
+### Match me with a guide
+- `/match` asks six questions: city, interest, language, budget per hour, group size, and date plus what matters most. Every question can be left open.
+- Each answered question is worth points: city 30, interest 25, language 15, budget 15, group size 10, date 5. A guide earns all, half or none of them. Half is given for a guide in another city of the same country, and for a price up to 25% over the budget.
+- The score is the points earned out of the points asked for, shown as a percentage. 100% means the guide fits every answer. When nobody does, the closest guide is shown as "Your closest match" with a list of what fits and what does not, plus up to three other close matches.
+- Equal scores are settled by the last answer: best rated, best price or most reviews.
+- Only live guides with at least one live tour are suggested. The result links to a suggested tour that fits the group size.
+- Code: `app/Services/GuideMatcher.php` (scoring, change `WEIGHTS` there), `app/Http/Controllers/MatchController.php`, `resources/views/pages/match.blade.php`, `resources/js/modules/match-quiz.js`. Without JavaScript the quiz shows all six questions on one page.
+
 ### Guide earnings
 - A payment is on hold until 24 hours after the tour ends.
 - If nobody refunded or disputed it by then, the booking becomes `completed` and the guide's share (price minus commission) appears in their **Available balance**. This happens automatically every hour.
@@ -94,12 +122,14 @@ Run `php artisan config:clear` after changing `.env`.
 | Address | Page |
 |---|---|
 | `/` | Home |
-| `/search` | Search guides, tours and events |
+| `/search` | Search guides, tours and events. The City box is a search box: click it to see every city, type to narrow the list (a name, part of a name or a country all work) |
+| `/match` | Match me with a guide: a six-question quiz that suggests the best fitting guide |
+| `/cities` | Every city, with a search box that filters by city or country |
 | `/guide/{id}`, `/city/{slug}`, `/event/{id}` | Public guide, city and event pages |
 | `/tours/{id}/book` | Booking and payment (login required) |
 | `/login`, `/register`, `/become-a-guide` | Log in and the two sign-ups |
 | `/dashboard` | Traveler, guide or admin workspace, depending on the role |
-| `/about`, `/safety`, `/help`, `/contact`, `/terms`, `/privacy` | Information pages. Their text is edited in the admin Content tab |
+| `/about`, `/safety`, `/help`, `/contact`, `/terms`, `/privacy` | Information pages. Their text is edited in the admin Content tab. A line starting with `## ` becomes a section heading; a blank line starts a new paragraph |
 
 ## 6. Where the code is
 
@@ -172,6 +202,6 @@ This also runs the larger test files (`FlowTest`, `AdminTest`, `PayoutTest`, `Si
 - **No real bank transfers.** A withdrawal is a record; an admin sends the money and marks it paid.
 - **PayPal** has been tested against a simulated PayPal. Do a real sandbox payment before relying on it.
 - **Messages** between travelers and guides are not built yet.
-- **Terms and Privacy** pages contain draft text and must be replaced before launch.
+- **Terms and Privacy** have real first-version text that matches how the site works, but no company name, address, governing law, contact email or commission percentage. Add those and have a lawyer check both pages before launch. The starting text is in the migration `2026_12_06_000026_add_static_page_content_blocks.php`; it is only inserted when the page does not exist yet, so on an existing database edit the pages in the admin Content tab or run `migrate:fresh --seed`.
 - **The scheduler** must run on the server (`php artisan schedule:run` every minute from cron), otherwise earnings never clear.
 - **Admin role limits** are enforced on the server only: an admin without permission still sees the button and gets a 403 page.

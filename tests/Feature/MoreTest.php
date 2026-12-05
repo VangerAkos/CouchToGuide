@@ -29,6 +29,88 @@ class MoreTest extends TestCase
         return $id;
     }
 
+    public function test_city_list_and_city_search(): void
+    {
+        $names = DB::table('cities')->pluck('name');
+        $this->assertGreaterThan(8, $names->count());
+
+        // The home search bar offers every city, not only the featured ones.
+        $home = $this->get('/')->assertOk();
+        $all = $this->get('/cities')->assertOk();
+        foreach ($names as $name) {
+            $home->assertSee('data-value="'.e($name).'"', false);
+            $all->assertSee($name);
+        }
+
+        $this->get('/cities?q=kot')->assertOk()->assertSee('Kotor')->assertDontSee('data-search="Zagreb', false);
+        $this->get('/cities?q=nis')->assertOk()->assertSee('Niš');
+        $this->get('/cities?q=croatia')->assertOk()->assertSee('Split')->assertSee('Dubrovnik')->assertDontSee('data-search="Tirana', false);
+        $this->get('/cities?q=zzzz')->assertOk()->assertSee('No city matches');
+
+        // The city box on the search page takes a name, part of a name, or a slug.
+        $g = $this->activeGuide();
+        $city = DB::table('cities')->where('id', $g->city_id)->first();
+        $guideName = DB::table('users')->where('id', $g->user_id)->value('name');
+        $bySlug = $this->get('/search?type=guides&city='.$city->slug)->assertOk()->assertSee($guideName);
+        $bySlug->assertSee('value="'.e($city->name).'"', false);
+        $this->get('/search?type=guides&city='.urlencode($city->name))->assertOk()->assertSee($guideName);
+        $this->get('/search?type=guides&city='.urlencode(mb_substr($city->name, 0, 4)))->assertOk()->assertSee($guideName);
+        $this->get('/search?type=guides&city=zzzz')->assertOk()->assertSee('0 guides found');
+        $this->get('/search?type=tours&city='.$city->slug)->assertOk();
+        $this->get('/search?type=events&city='.urlencode($city->name))->assertOk();
+    }
+
+    public function test_match_me_with_a_guide(): void
+    {
+        // The quiz itself.
+        $this->get('/match')->assertOk()->assertSee('Where are you going?')->assertSee('data-match-quiz', false);
+        $this->get('/')->assertOk()->assertSee('Match me with a guide');
+
+        // Answers taken from a real guide give that city, interest, language and price back as a full match.
+        $g = $this->activeGuide();
+        $city = DB::table('cities')->where('id', $g->city_id)->first();
+        $language = DB::table('guide_languages')->join('languages', 'languages.id', '=', 'guide_languages.language_id')
+            ->where('guide_languages.guide_id', $g->id)->value('languages.code');
+        $query = http_build_query(['go' => 1, 'city' => $city->name, 'interest' => $g->specialization_id, 'language' => $language]);
+        $matcher = app(\App\Services\GuideMatcher::class);
+        $answers = ['city' => $city->name, 'interest' => (string) $g->specialization_id, 'language' => $language, 'budget' => '', 'guests' => '', 'date' => '', 'priority' => 'rating'];
+        $matches = $matcher->match($answers);
+        $this->assertSame(100, $matches->first()['score']);
+        $this->assertSame($city->id, $matches->first()['guide']->city_id);
+        $this->assertSame($g->specialization_id, $matches->first()['guide']->specialization_id);
+        $best = DB::table('users')->where('id', $matches->first()['guide']->user_id)->value('name');
+        $this->get('/match?'.$query)->assertOk()->assertSee('We found your guide')->assertSee($best)->assertSee('100%');
+
+        // Scores never go up down the list.
+        $scores = $matches->pluck('score')->all();
+        $sorted = $scores;
+        rsort($sorted);
+        $this->assertSame($sorted, $scores);
+
+        // Impossible wishes still return the closest guide, with a lower score and the reasons.
+        $hard = ['city' => $city->name, 'interest' => (string) $g->specialization_id, 'language' => $language, 'budget' => '20', 'guests' => '8', 'date' => now()->addYears(3)->toDateString(), 'priority' => 'price'];
+        $closest = $matcher->match($hard)->first();
+        $this->assertNotNull($closest);
+        $this->assertLessThan(100, $closest['score']);
+        $this->assertGreaterThan(0, $closest['score']);
+        $this->assertContains('no', array_column($closest['reasons'], 'state'));
+        $this->get('/match?'.http_build_query(['go' => 1] + $hard))->assertOk()->assertSee('Your closest match')->assertSee('Not a match');
+
+        // A city that does not exist, bad values and no answers at all never break the page.
+        $this->get('/match?go=1&city=zzzz')->assertOk()->assertSee('Your closest match');
+        $this->get('/match?go=1&interest=abc&language=zz&budget=7&guests=x&date=nope&priority=bogus')->assertOk()->assertSee('best rated guide');
+        $this->get('/match?go=1')->assertOk()->assertSee('best rated guide');
+
+        // "Change my answers" shows the quiz again with the answers filled in.
+        $this->get('/match?'.$query.'&edit=1')->assertOk()->assertSee('data-match-quiz', false)->assertSee('value="'.e($city->name).'"', false);
+
+        // Guides who are not live are never suggested.
+        $live = DB::table('guide_data')->where('is_active', true)->pluck('id')->all();
+        foreach ($matcher->match(['city' => '', 'interest' => '', 'language' => '', 'budget' => '', 'guests' => '', 'date' => '', 'priority' => 'experience'], 50) as $m) {
+            $this->assertContains($m['guide']->id, $live);
+        }
+    }
+
     public function test_public_pages(): void
     {
         $g = $this->activeGuide();
@@ -47,7 +129,7 @@ class MoreTest extends TestCase
         $this->get('/guide/999999')->assertNotFound();
         $this->get('/city/nope')->assertNotFound();
         $this->get('/event/999999')->assertNotFound();
-        $this->get('/terms')->assertSee('Draft text');
+        $this->get('/terms')->assertSee('What CouchToGuide is');
         $this->get('/contact')->assertSee(DB::table('settings')->where('key', 'support_email')->value('value'));
         $this->get('/imprint')->assertNotFound();
         // every link on the home page that points into the site now resolves
