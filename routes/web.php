@@ -3,7 +3,7 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\HomeController;
 use Illuminate\Support\Facades\Route;
  
-Route::redirect('/', '/dashboard');
+Route::get('/', HomeController::class)->name('home');
  
 Route::middleware('guest')->group(function () {
     Route::get('register', [AuthController::class, 'showRegister'])->name('register');
@@ -38,5 +38,3 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
 });
-
-Route::get('/', HomeController::class)->name('home');
