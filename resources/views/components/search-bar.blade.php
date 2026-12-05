@@ -14,7 +14,7 @@
                 <select name="city" class="w-full cursor-pointer truncate bg-transparent text-sm font-medium focus:outline-none">
                     <option value="">All cities</option>
                     @foreach ($cities as $item)
-                        <option value="{{ $item['id'] }}" @selected($city === $item['id'])>{{ $item['name'] }}, {{ $item['country'] }}</option>
+                        <option value="{{ $item->slug }}" @selected($city === $item->slug)>{{ $item->name }}, {{ $item->country }}</option>
                     @endforeach
                 </select>
             </span>
